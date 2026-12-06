@@ -1,0 +1,1935 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>육군항공 통합 운항관리체계 (AFOMS · FOM+OCC 시범안)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons CDN -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Pretendard Font -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              50: '#eef4fa',
+              100: '#d7e5f4',
+              200: '#b0cbe8',
+              600: '#274c77',
+              700: '#1E3A5F',
+              800: '#162d4b',
+              900: '#0f2036',
+            },
+            tealmil: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              600: '#0d9488',
+              700: '#0F766E',
+              800: '#115e59',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F4F6F9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #e2e8f0; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+    @media print {
+      .no-print { display: none !important; }
+      body { background-color: #ffffff !important; font-size: 11px !important; }
+      main { margin-left: 0 !important; padding: 0 !important; }
+      .print-break-inside { break-inside: avoid; }
+      .shadow-sm, .shadow-md, .shadow-lg { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- 1. 상단 고정 보안 및 법적 고지 배너 -->
+  <div class="bg-navy-900 text-amber-200 text-[11px] sm:text-xs py-1.5 px-3 text-center font-medium border-b border-navy-800 sticky top-0 z-50 no-print">
+    <i class="fa-solid fa-shield-halved mr-1.5 text-amber-400"></i>
+    ※ 시범운영·제안용 프로토타입 | 본 체계 기록은 공식 비행승인·공역통제·관제 권한을 대체하지 않으며, 민감 작전정보(위치·경로·주파수·호출부호)는 승인된 군 정보체계에서 관리하십시오.
+  </div>
+
+  <!-- 2. 상단 헤더 -->
+  <header class="bg-white border-b border-slate-200 sticky top-[28px] z-40 shadow-sm no-print">
+    <div class="max-w-[1640px] mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-2">
+      <!-- 로고 & 타이틀 -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-navy-700 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i class="fa-solid fa-helicopter text-base"></i>
+        </div>
+        <div class="truncate">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-extrabold text-navy-900 truncate">육군항공 통합 운항관리체계 (AFOMS)</h1>
+            <span class="hidden xl:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-tealmil-50 text-tealmil-700 border border-tealmil-100">FOM + OCC 통합 시범안</span>
+          </div>
+          <p class="text-[11px] text-slate-500 hidden sm:block truncate">유·무인기 통합 FOM·OCC 시범 프로토타입</p>
+        </div>
+      </div>
+
+      <!-- 우측 컨트롤 -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- 조회 일자 -->
+        <div class="hidden md:flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+          <i class="fa-regular fa-calendar text-navy-700 text-xs"></i>
+          <input type="date" id="globalDatePicker" onchange="handleDateChange(this.value)" class="bg-transparent text-xs font-bold text-slate-800 focus:outline-none cursor-pointer" />
+        </div>
+
+        <!-- 역할 전환 뷰 -->
+        <div class="flex items-center bg-slate-100 rounded-lg p-1 border border-slate-200">
+          <span class="hidden xl:inline text-[11px] font-bold text-slate-500 px-2">역할 뷰:</span>
+          <select id="roleSelector" onchange="handleRoleChange(this.value)" class="bg-white text-xs font-bold text-navy-800 rounded-md px-2 py-1 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-navy-600 cursor-pointer">
+            <option value="ops">전체(정작과/운항관리)</option>
+            <option value="hq">상급부대 통제</option>
+            <option value="unit">예하부대(조종사·운용자)</option>
+          </select>
+        </div>
+
+        <!-- CSV 내보내기 -->
+        <button onclick="exportCurrentTabCSV()" title="현재 탭 데이터 CSV(엑셀) 다운로드" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">
+          <i class="fa-solid fa-file-excel"></i>
+          <span class="hidden lg:inline">CSV 내보내기</span>
+        </button>
+
+        <!-- 인쇄 / PDF -->
+        <button onclick="window.print()" title="인쇄 / PDF 저장" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition">
+          <i class="fa-solid fa-print"></i>
+          <span class="hidden lg:inline">인쇄/PDF</span>
+        </button>
+
+        <!-- 데모 초기화 -->
+        <button onclick="requestResetData()" title="데모 데이터 초기화" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition">
+          <i class="fa-solid fa-rotate-left"></i>
+          <span class="hidden xl:inline">데모 초기화</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 3. 메인 레이아웃 -->
+  <div class="flex-1 flex max-w-[1640px] w-full mx-auto">
+
+    <!-- 데스크톱 좌측 고정 사이드바 (240px) -->
+    <aside class="hidden md:flex flex-col w-[240px] bg-white border-r border-slate-200 p-3.5 shrink-0 no-print">
+      <!-- 역할 포커스 카드 -->
+      <div class="mb-4 p-3 rounded-xl bg-navy-50 border border-navy-100">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[10px] font-bold text-navy-700 uppercase tracking-wider">접속 역할</span>
+          <span id="sidebarRoleBadge" class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-navy-700 text-white">정작과</span>
+        </div>
+        <p id="sidebarRoleDesc" class="text-[11px] text-slate-600 leading-relaxed"></p>
+      </div>
+
+      <!-- 그룹화된 7개 네비게이션 메뉴 -->
+      <nav id="desktopNav" class="space-y-4 flex-1 overflow-y-auto pr-0.5"></nav>
+
+      <!-- 하단 메타 -->
+      <div class="mt-4 pt-3 border-t border-slate-200 text-[11px] text-slate-500 space-y-1">
+        <div class="flex justify-between">
+          <span>저장 상태</span>
+          <span class="font-bold text-emerald-600"><i class="fa-solid fa-circle text-[7px] mr-1"></i>로컬 자동저장</span>
+        </div>
+        <div class="flex justify-between">
+          <span>통합 서식</span>
+          <span class="font-bold text-slate-700">FOM 6종 + OCC 5종</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 메인 컨텐츠 -->
+    <main class="flex-1 p-3 sm:p-5 pb-24 md:pb-8 min-w-0 overflow-x-hidden">
+      <!-- 인쇄용 헤더 -->
+      <div class="hidden print:block mb-4 pb-2 border-b-2 border-navy-700">
+        <h1 class="text-xl font-bold text-navy-900">육군항공 통합 운항관리체계 (AFOMS) 출력물</h1>
+        <p class="text-xs text-slate-600">※ 본 문서는 행정·안전관리 시범용이며 공식 비행승인·공역통제 권한을 대체하지 않음.</p>
+      </div>
+
+      <!-- 역할별 안내 배너 -->
+      <div id="roleFocusBanner" class="mb-4 no-print"></div>
+
+      <!-- 동적 화면 영역 -->
+      <div id="mainContent" class="space-y-5"></div>
+    </main>
+  </div>
+
+  <!-- 모바일 하단 고정 네비게이션 -->
+  <nav id="mobileNav" class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] z-40 grid grid-cols-5 px-1 py-1.5 no-print"></nav>
+
+  <!-- 모바일 더보기 드로어 -->
+  <div id="mobileDrawer" class="md:hidden fixed inset-0 bg-slate-900/50 z-50 hidden items-end no-print" onclick="if(event.target===this) toggleMobileDrawer(false)">
+    <div class="bg-white w-full rounded-t-2xl p-5 space-y-3 shadow-xl">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-200">
+        <h3 class="text-sm font-extrabold text-navy-900">전체 메뉴 및 조회 일자</h3>
+        <button onclick="toggleMobileDrawer(false)" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="flex items-center justify-between bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+        <span class="text-xs font-bold text-slate-600">조회 일자</span>
+        <input type="date" id="mobileDatePicker" onchange="handleDateChange(this.value)" class="text-xs font-bold text-navy-800 bg-transparent" />
+      </div>
+      <div id="mobileDrawerLinks" class="grid grid-cols-2 gap-2"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 공용 모달 영역 ==================== -->
+
+  <!-- 1. 임무 상세 드릴다운 + 3단계 통제 결재 모달 -->
+  <div id="missionDetailModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 hidden items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-navy-700 text-white flex items-center justify-between">
+        <div>
+          <span class="text-[11px] text-navy-100 font-semibold">임무 통합 상세 드릴다운 (FOM + OCC 연계)</span>
+          <h3 id="detailModalTitle" class="text-base sm:text-lg font-extrabold">MSN-261206-01</h3>
+        </div>
+        <button onclick="closeModal('missionDetailModal')" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="detailModalBody" class="p-5 overflow-y-auto space-y-5 text-sm"></div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button onclick="closeModal('missionDetailModal')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-slate-200 text-slate-700 hover:bg-slate-300">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 신규 임무 등록/수정 모달 -->
+  <div id="missionFormModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 hidden items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 bg-navy-700 text-white flex items-center justify-between">
+        <h3 id="missionFormTitle" class="text-base font-bold">신규 통합 운항계획 등록</h3>
+        <button onclick="closeModal('missionFormModal')" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="missionForm" onsubmit="saveMission(event)" class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm">
+        <input type="hidden" id="mf_editId" />
+        <div id="mf_autoWarning" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-start gap-2">
+          <i class="fa-solid fa-triangle-exclamation text-amber-600 mt-0.5 text-sm"></i>
+          <div><p class="font-bold">자동 통제 권고</p><p id="mf_autoWarningText"></p></div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">운항일자 *</label>
+            <input type="date" id="mf_date" required class="w-full rounded-lg border border-slate-300 px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">임무번호 *</label>
+            <input type="text" id="mf_id" required class="w-full rounded-lg border border-slate-300 px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">구분(유/무인) *</label>
+            <select id="mf_category" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white font-semibold">
+              <option value="유인기">유인기</option>
+              <option value="무인기">무인기</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">보고구분 *</label>
+            <select id="mf_reportType" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white font-semibold">
+              <option value="계획">계획</option>
+              <option value="변경">변경</option>
+              <option value="결과">결과</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">운용부대 *</label>
+            <input type="text" id="mf_unit" required placeholder="제1항공대대" class="w-full rounded-lg border border-slate-300 px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">기종/체계/호기 *</label>
+            <input type="text" id="mf_aircraft" required placeholder="KUH-1 수리온 (#101)" class="w-full rounded-lg border border-slate-300 px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">임무구분 *</label>
+            <select id="mf_type" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white">
+              <option value="정찰">정찰</option>
+              <option value="공중강습/수송">공중강습/수송</option>
+              <option value="전술훈련">전술훈련</option>
+              <option value="화물공수">화물공수</option>
+              <option value="무인정찰">무인정찰</option>
+              <option value="의무후송">의무후송</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">조종사/운용자 *</label>
+            <input type="text" id="mf_pilot" required placeholder="소령 김OO" class="w-full rounded-lg border border-slate-300 px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">운용공역(식별명) *</label>
+            <input type="text" id="mf_area" required placeholder="훈련구역 A-1" class="w-full rounded-lg border border-slate-300 px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">계획 이륙</label>
+            <input type="time" id="mf_planDep" required class="w-full rounded-lg border border-slate-300 px-2.5 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">계획 착륙</label>
+            <input type="time" id="mf_planArr" required class="w-full rounded-lg border border-slate-300 px-2.5 py-2" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">무인기/공역 확인</label>
+            <select id="mf_uavInfo" onchange="checkMissionAutoRecommend()" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white">
+              <option value="확인완료(중첩없음)">확인완료(중첩없음)</option>
+              <option value="확인완료(분리조정)">확인완료(분리조정)</option>
+              <option value="미확인">미확인</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">종합 위험도</label>
+            <select id="mf_risk" onchange="checkMissionAutoRecommend()" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white font-bold">
+              <option value="낮음">낮음</option>
+              <option value="보통">보통</option>
+              <option value="높음">높음</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">조정·통제 상태</label>
+            <select id="mf_controlStatus" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white font-bold">
+              <option value="조정완료">조정완료</option>
+              <option value="조건부">조건부</option>
+              <option value="보류">보류</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">진행상태</label>
+            <select id="mf_progress" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white font-bold">
+              <option value="계획">계획</option>
+              <option value="진행">진행</option>
+              <option value="완료">완료</option>
+              <option value="취소">취소</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">특이사항 및 협조내용</label>
+          <textarea id="mf_note" rows="2" class="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="민감 작전정보 제외, 협조 및 제한사항 기록"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
+          <button type="button" onclick="closeModal('missionFormModal')" class="px-4 py-2 rounded-lg font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">취소</button>
+          <button type="submit" class="px-5 py-2 rounded-lg font-bold bg-navy-700 text-white hover:bg-navy-800 shadow-sm">저장하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. 커스텀 확인 모달 (confirm 대체) -->
+  <div id="confirmModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 border border-slate-200">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+        </div>
+        <h3 id="confirmModalTitle" class="text-base font-bold text-slate-900">확인</h3>
+      </div>
+      <p id="confirmModalMsg" class="text-sm text-slate-600 mb-5 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('confirmModal')" class="px-4 py-2 rounded-lg text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">취소</button>
+        <button id="confirmModalBtn" class="px-4 py-2 rounded-lg text-sm font-bold bg-rose-600 text-white hover:bg-rose-700">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 컨테이너 -->
+  <div id="toastContainer" class="fixed bottom-20 md:bottom-6 right-4 z-50 space-y-2 pointer-events-none no-print"></div>
+
+  <!-- ==================== JAVASCRIPT ==================== -->
+  <script>
+    const STORAGE_KEY = 'afoms_v2_data';
+
+    function getInitialData() {
+      return {
+        selectedDate: '2026-12-06',
+        role: 'ops', // ops | hq | unit
+        // 1. 일일 통합 운항현황 (유인기 + 무인기 통합)
+        missions: [
+          {
+            id: 'MSN-261206-01', date: '2026-12-06', category: '유인기', reportType: '결과',
+            unit: '제1항공대대', aircraft: 'KUH-1 수리온 (#101)', type: '정찰',
+            pilot: '소령 김태훈', area: '훈련구역 A-1', planDep: '08:30', planArr: '10:00',
+            uavInfo: '확인완료(중첩없음)', risk: '낮음', controlStatus: '조정완료', progress: '완료',
+            approvals: { writer: '대위 김운항 (07:30)', commander: '중령 박대대장 (07:45)', hq: '소령 최통제 (08:00)' },
+            note: '정상 정찰훈련 완료, 특이사항 없음.'
+          },
+          {
+            id: 'MSN-261206-02', date: '2026-12-06', category: '유인기', reportType: '결과',
+            unit: '제2항공대대', aircraft: 'UH-60P (#204)', type: '공중강습/수송',
+            pilot: '소령 이정우', area: '훈련구역 B-1', planDep: '09:30', planArr: '11:30',
+            uavInfo: '확인완료(분리조정)', risk: '낮음', controlStatus: '조정완료', progress: '완료',
+            approvals: { writer: '대위 김운항 (08:10)', commander: '중령 정대대장 (08:25)', hq: '소령 최통제 (08:40)' },
+            note: '사단 무인기 고도 분리(500ft) 적용 후 정상 완료.'
+          },
+          {
+            id: 'MSN-261206-03', date: '2026-12-06', category: '유인기', reportType: '변경',
+            unit: '제3공격헬기대대', aircraft: 'AH-64E (#302)', type: '전술훈련',
+            pilot: '중령 강민석', area: '훈련구역 B-2', planDep: '14:00', planArr: '15:30',
+            uavInfo: '미확인', risk: '보통', controlStatus: '조건부', progress: '계획',
+            approvals: { writer: '대위 김운항 (12:40)', commander: '중령 강대대장 (13:00)', hq: '' },
+            note: '인접 사단 무인기 운용시간 중첩 우려. 이륙 전 무인기 부대 최종 회신 및 상급부대 조정 필수.'
+          },
+          {
+            id: 'MSN-261206-04', date: '2026-12-06', category: '유인기', reportType: '변경',
+            unit: '제1항공대대', aircraft: '500MD (#408)', type: '정찰',
+            pilot: '대위 정우성', area: '훈련구역 C-1 (산악)', planDep: '15:00', planArr: '16:30',
+            uavInfo: '확인완료(중첩없음)', risk: '높음', controlStatus: '보류', progress: '취소',
+            approvals: { writer: '대위 김운항 (13:10)', commander: '중령 박대대장 (13:20)', hq: '소령 최통제 (13:30)' },
+            note: '산악지역 강풍(25kt 이상) 및 저시정 예보로 선제적 운항 보류.'
+          },
+          {
+            id: 'MSN-261206-05', date: '2026-12-06', category: '무인기', reportType: '계획',
+            unit: '군단 무인기중대', aircraft: 'RQ-101 송골매 (#U-02)', type: '무인정찰',
+            pilot: '중사 이드론', area: '훈련구역 B-2 (고도 500ft)', planDep: '13:30', planArr: '15:00',
+            uavInfo: '확인완료(분리조정)', risk: '보통', controlStatus: '조정완료', progress: '진행',
+            approvals: { writer: '중위 최무인 (11:00)', commander: '대위 한중대장 (11:30)', hq: '소령 최통제 (12:00)' },
+            note: '훈련구역 B-2 북측 감시 정찰 중. 유인기(MSN-03)와 시간/고도 분리 협의 진행.'
+          }
+        ],
+        // 2. 항공기·무인기 가동현황 (서식 2)
+        aircrafts: [
+          { id: 'AC-01', unit: '제1항공대대', category: '유인기', model: 'KUH-1 수리온', tail: '#101', status: '가동', defect: '없음', eta: '-', action: '정상 가동' },
+          { id: 'AC-02', unit: '제1항공대대', category: '유인기', model: '500MD', tail: '#408', status: '가동', defect: '없음', eta: '-', action: '기상 보류 대기' },
+          { id: 'AC-03', unit: '제2항공대대', category: '유인기', model: 'UH-60P', tail: '#204', status: '가동', defect: '없음', eta: '-', action: '정상 가동' },
+          { id: 'AC-04', unit: '제3공격헬기대대', category: '유인기', model: 'AH-64E', tail: '#302', status: '가동', defect: '없음', eta: '-', action: '임무 대기' },
+          { id: 'AC-05', unit: '제5기동헬기대대', category: '유인기', model: 'CH-47D', tail: '#501', status: '제한', defect: '보조 유압센서 간헐적 경고', eta: '2026-12-07', action: '주간 단거리 임무만 제한 운용 / 정비반 점검 예정' },
+          { id: 'AC-06', unit: '군단 무인기중대', category: '무인기', model: 'RQ-101 송골매', tail: '#U-02', status: '가동', defect: '없음', eta: '-', action: '정상 임무 수행 중' },
+          { id: 'AC-07', unit: '제22사단 드론반', category: '무인기', model: '소형정찰드론', tail: '#D-11', status: '불가', defect: '데이터링크 모듈 이상', eta: '2026-12-09', action: '부품 청구 완료 / 대체 기체 운용' }
+        ],
+        maintenanceRefs: [
+          { target: 'CH-47D (#501)', planned: '12-10 100시간 정기점검', unplanned: '유압센서 정밀점검(12-07)', parts: '센서 어셈블리 1ea 확보', impact: '장거리 화물공수 대체기 편성' },
+          { target: '소형정찰드론 (#D-11)', planned: '-', unplanned: '데이터링크 송수신기 교체', parts: '군수지원대대 청구중', impact: '예비기체 #D-12로 임무 대체' }
+        ],
+        // 3. 조종사·운용자 현황 (서식 3)
+        personnel: [
+          { id: 'P-01', unit: '제1항공대대', role: '조종사', name: '소령 김태훈', qual: 'KUH-1 정조종사', avail: '가능', assigned: 'MSN-261206-01', hours: 2.0, note: '양호' },
+          { id: 'P-02', unit: '제2항공대대', role: '조종사', name: '소령 이정우', qual: 'UH-60P 정조종사', avail: '가능', assigned: 'MSN-261206-02', hours: 4.5, note: '오전·오후 연속 편성(피로 주의)' },
+          { id: 'P-03', unit: '제3공격헬기대대', role: '조종사', name: '중령 강민석', qual: 'AH-64E 교관', avail: '가능', assigned: 'MSN-261206-03', hours: 1.5, note: '양호' },
+          { id: 'P-04', unit: '제1항공대대', role: '조종사', name: '대위 정우성', qual: '500MD 정조종사', avail: '가능', assigned: 'MSN-261206-04(보류)', hours: 0.5, note: '양호' },
+          { id: 'P-05', unit: '군단 무인기중대', role: '운용자', name: '중사 이드론', qual: 'RQ-101 운용관', avail: '가능', assigned: 'MSN-261206-05', hours: 3.0, note: '교대 운용자 대기중' },
+          { id: 'P-06', unit: '제2항공대대', role: '조종사', name: '대위 최현수', qual: 'UH-60P 부조종사', avail: '제한', assigned: '대기(휴식)', hours: 0.0, note: '전일 야간비행 후 필수 휴식 적용' }
+        ],
+        crewReviewChecks: [
+          { label: '자격·숙련도 및 임무 적합성 확인', checked: true, note: '전 인원 기종 자격 충족' },
+          { label: '휴식·근무시간 등 피로요인 점검', checked: true, note: '소령 이정우 4.5h 누적 → 추가 임무 제한 권고' },
+          { label: '특정 인원 임무 집중 여부 검토', checked: false, note: '오후 수송 임무 대체 조종사 검토 필요' },
+          { label: '대체 인원 및 비상 연락체계 확인', checked: true, note: '비상대기 조종사 2명 편성 완료' }
+        ],
+        // 4. 공역·기상·NOTAM 현황 (서식 4)
+        airspaces: [
+          { id: 'AS-01', name: '훈련구역 A-1', time: '08:00~17:00', purpose: '유인기 정찰/기동', status: '승인완료', overlap: '중첩없음', limit: '고도 3,000ft 이하 유지' },
+          { id: 'AS-02', name: '훈련구역 B-1', time: '09:00~13:00', purpose: '공중강습·사단무인기', status: '협조완료', overlap: '분리조정', limit: '무인기 500ft↓ / 유인기 1,200ft↑' },
+          { id: 'AS-03', name: '훈련구역 B-2', time: '13:30~16:00', purpose: '공격헬기·군단무인기', status: '협조중', overlap: '중첩우려', limit: '이륙 전 시간/고도 최종 분리 확인 필수' },
+          { id: 'AS-04', name: '훈련구역 C-1 (산악)', time: '14:00~17:00', purpose: '산악 정찰', status: '제한', overlap: '사격장인접', limit: '강풍 및 인접 포병사격 통제로 진입 불가' }
+        ],
+        weathers: [
+          { id: 'WX-01', station: 'A-1/B-1 평지권역', time: '13:00 관측', elements: '시정 10km, 풍향 270/06kt, 운고 5,000ft', impact: '양호', note: '정상 시계비행 가능', checker: '기상반 중사 박OO' },
+          { id: 'WX-02', station: 'B-2 구릉권역 (NOTAM)', time: '13:30 예보', elements: '시정 8km, 돌풍 15kt / NOTAM: 크레인 장애물(250ft)', impact: '주의', note: '남측 계곡 저고도 진입 시 돌풍 및 장애물 주의', checker: '기상반 중사 박OO' },
+          { id: 'WX-03', station: 'C-1 산악권역', time: '13:30 경보', elements: '시정 2km 미만, 강풍 26kt, 착빙 주의', impact: '제한', note: '산악지역 운항 보류 권고', checker: '기상반 중사 박OO' }
+        ],
+        envChecks: [true, true, false, true, true],
+        // 5. 비행전 확인 & 브리핑 (FOM 서식 02 & 03)
+        preflight: {
+          'MSN-261206-01': {
+            checks: ['확인완료','확인완료','확인완료','확인완료','확인완료','확인완료','확인완료','확인완료'],
+            unmet: '없음',
+            briefing: { weather: '시정 10km 양호', limits: 'A-1 3,000ft 이하', changes: '정작과 즉시 보고', uav: '인근 무인기 없음', abnormal: '비상착륙장 1번', hazards: '남측 송전선로', briefer: '소령 박작전', attendees: '김태훈', endTime: '08:10', completed: true }
+          },
+          'MSN-261206-03': {
+            checks: ['확인완료','확인완료','확인완료','확인완료','미확인','조치필요','확인완료','미확인'],
+            unmet: '훈련구역 B-2 군단/사단 무인기 최종 분리 확인 미완료',
+            briefing: { weather: '돌풍 15kt 주의', limits: 'B-2 진입 전 무인기 분리 확인', changes: '지연 시 30분 순연', uav: 'RQ-101 13:30~15:00 운용중', abnormal: '육안 식별 시 즉시 회피 및 보고', hazards: '유·무인기 공역 중첩 우려', briefer: '소령 박작전', attendees: '강민석', endTime: '', completed: false }
+          }
+        },
+        // 6. 유·무인기 협조 (FOM 서식 05)
+        uavCoords: [
+          { id: 'CRD-01', date: '2026-12-06', time: '08:40', missionId: 'MSN-261206-02', mannedUnit: '제2항공대대', uavUnit: '제15사단 정찰대', area: '훈련구역 B-1', uavWindow: '09:00~12:00', separation: '무인기 500ft↓ / 유인기 1,200ft↑', result: '협조완료', propagated: true },
+          { id: 'CRD-02', date: '2026-12-06', time: '12:50', missionId: 'MSN-261206-03', mannedUnit: '제3공격헬기대대', uavUnit: '군단 무인기중대', area: '훈련구역 B-2', uavWindow: '13:30~15:00', separation: '고도 중첩 우려 (분리 협의중)', result: '중첩주의', propagated: false }
+        ],
+        regularChecks: [true, true, false, true],
+        // 7. 운항 변경 및 상황조치 기록 (서식 5 + FOM 서식 04)
+        changeLogs: [
+          {
+            id: 'CHG-261206-01', date: '2026-12-06', time: '08:32', missionId: 'MSN-261206-01', target: '제1항공대대 / KUH-1',
+            type: '정상보고', content: '훈련구역 A-1 정찰 임무 정상 이륙 및 09:55 착륙 완료', impact: '없음',
+            action: '운항현황 대장 결과 반영', channel: '정작과 운항관리실', officer: '대위 김운항',
+            status: '종결', closedTime: '10:00', followup: '특이사항 없음'
+          },
+          {
+            id: 'CHG-261206-02', date: '2026-12-06', time: '13:15', missionId: 'MSN-261206-04', target: '제1항공대대 / 500MD',
+            type: '취소', content: '산악구역 C-1 강풍(26kt) 및 저시정으로 운항 보류/취소', impact: '오후 산악정찰 임무 취소',
+            action: '부대장·상급부대 보고 후 운항 보류 확정 및 전파', channel: '전술유선망 / 운항관리체계', officer: '소령 박작전',
+            status: '종결', closedTime: '13:35', followup: '기상 호전 시 익일 재편성'
+          },
+          {
+            id: 'CHG-261206-03', date: '2026-12-06', time: '13:45', missionId: 'MSN-261206-03', target: '제3공격헬기대대 / AH-64E',
+            type: '지연', content: '훈련구역 B-2 무인기 운용시간 중첩 해소 지연으로 이륙 30분 순연 검토', impact: 'MSN-03 및 RQ-101 공역 분리',
+            action: '군단 무인기중대 고도 400ft 이하 하향 조정 요청 중', channel: '상급부대 통제실 유선 협조', officer: '소령 최통제',
+            status: '진행중', closedTime: '-', followup: '13:55 최종 분리 확인 후 이륙 여부 결정'
+          }
+        ],
+        // 8. 위험요인 보고서 (SMS / FOM 서식 06)
+        safetyReports: [
+          {
+            id: 'SMS-261206-01', date: '2026-12-06', missionId: 'MSN-261206-03', type: '공역 중첩 우려',
+            hazard: '인접 부대 무인기 운용계획 변경사항 미공유로 헬기 훈련구역 B-2 시간·고도 중첩 발생',
+            initProb: 4, initSev: 4, control: '운항 24시간 전 통합대장 의무 등록 및 변경 시 즉각 전파 절차 강화',
+            resProb: 2, resSev: 3, owner: '정작과 운항관리담당', dueDate: '2026-12-10', status: '조치중', effective: false
+          },
+          {
+            id: 'SMS-261206-02', date: '2026-12-06', missionId: 'MSN-261206-04', type: '기상',
+            hazard: '산악 훈련구역 국지적 강풍(26kt) 및 급격한 시정 악화',
+            initProb: 3, initSev: 5, control: '사전 공역·기상 현황판 검토를 통한 선제적 운항 보류 완료',
+            resProb: 1, resSev: 3, owner: '제1항공대대 안전장교', dueDate: '2026-12-06', status: '완료', effective: true
+          },
+          {
+            id: 'SMS-261206-03', date: '2026-12-06', missionId: 'MSN-261206-02', type: '기타',
+            hazard: '특정 정조종사(소령 이정우) 당일 4.5시간 연속 편성으로 인한 피로 누적 우려',
+            initProb: 3, initSev: 3, control: '조종사·운용자 현황판 피로도 경고 기준(4.0h) 적용 및 대체 인원 편성',
+            resProb: 1, resSev: 2, owner: '제2항공대대 작전과장', dueDate: '2026-12-08', status: '완료', effective: true
+          }
+        ]
+      };
+    }
+
+    // 상태 관리
+    let appState = loadState();
+    let currentTab = 'dashboard';
+    let resourceSubTab = 'aircraft'; // aircraft | personnel | env
+    let preflightSubTab = 'checklist'; // checklist | briefing
+    let selectedMissionForPreflight = 'MSN-261206-03';
+
+    // 필터 상태
+    let missionFilters = { q: '', category: '전체', reportType: '전체', progress: '전체' };
+    let changeLogFilter = '전체';
+    let smsFormState = { initProb: 3, initSev: 4, resProb: 1, resSev: 3 };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) { console.error(e); }
+      return getInitialData();
+    }
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) { console.error(e); }
+    }
+
+    const MENU_GROUPS = [
+      {
+        title: '종합 현황',
+        items: [
+          { id: 'dashboard', label: '일일요약 & 체계도', short: '요약', icon: 'fa-chart-pie' },
+          { id: 'missions', label: '일일 통합 운항현황', short: '운항현황', icon: 'fa-helicopter' }
+        ]
+      },
+      {
+        title: '자원·환경 관리 (OCC)',
+        items: [
+          { id: 'resources', label: '자원·환경 현황', short: '자원·환경', icon: 'fa-cubes-stacked' }
+        ]
+      },
+      {
+        title: '비행 절차·안전 (FOM)',
+        items: [
+          { id: 'preflight', label: '비행전 확인 & 브리핑', short: '전확인', icon: 'fa-clipboard-check' },
+          { id: 'uav', label: '유·무인기 협조', short: '무인협조', icon: 'fa-tower-broadcast' },
+          { id: 'changes', label: '운항 변경·상황조치', short: '상황조치', icon: 'fa-clock-rotate-left' },
+          { id: 'safety', label: '위험요인 보고 (SMS)', short: '위험보고', icon: 'fa-shield-virus' }
+        ]
+      }
+    ];
+
+    const ROLE_META = {
+      ops: { badge: '정작과', title: '정작과 / 통합 운항관리 모드', desc: '유·무인기 일일 운항현황 종합, 자원·환경 모니터링 및 부대 간 협조 조정', bannerBg: 'bg-navy-50 border-navy-200 text-navy-900' },
+      hq: { badge: '상급부대', title: '상급부대 운항통제 모드', desc: '임무 우선순위 결정, 상급부대 최종 종합·조정 결재 및 전 부대 KPI·고위험 통제', bannerBg: 'bg-tealmil-50 border-tealmil-200 text-tealmil-900' },
+      unit: { badge: '예하부대', title: '예하부대 (조종사·운용자) 모드', desc: '운항계획 제출, 비행 전 안전확인·브리핑 수행, 상황 변경 및 위험요인 보고', bannerBg: 'bg-amber-50 border-amber-200 text-amber-900' }
+    };
+
+    const PREFLIGHT_ITEMS = [
+      '1. 항공기 가동 및 정비상태 확인',
+      '2. 조종사·승무원 편성 및 자격 확인',
+      '3. 임무지역 기상 및 예보 확인',
+      '4. 공역 제한 및 관계기관 협조사항 확인',
+      '5. 유·무인기 운항정보 공유 여부 확인',
+      '6. 운항계획 중첩 가능성 및 위험요인 검토',
+      '7. 비정상 상황 보고·연락체계 확인',
+      '8. 미조치 사항의 담당자·완료시점 지정'
+    ];
+
+    // 유틸리티
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const styles = { info: 'bg-navy-700 text-white', success: 'bg-emerald-600 text-white', warning: 'bg-amber-600 text-white', error: 'bg-rose-600 text-white' };
+      const icons = { info: 'fa-circle-info', success: 'fa-circle-check', warning: 'fa-triangle-exclamation', error: 'fa-circle-xmark' };
+      const el = document.createElement('div');
+      el.className = `${styles[type]} px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-bold flex items-center gap-2 transition-all duration-300 translate-y-2 opacity-0`;
+      el.innerHTML = `<i class="fa-solid ${icons[type]}"></i><span>${msg}</span>`;
+      container.appendChild(el);
+      requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => { el.classList.add('opacity-0', 'translate-y-2'); setTimeout(() => el.remove(), 300); }, 2600);
+    }
+
+    function openModal(id) { const el = document.getElementById(id); el.classList.remove('hidden'); el.classList.add('flex'); }
+    function closeModal(id) { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
+
+    function toggleMobileDrawer(show) {
+      const el = document.getElementById('mobileDrawer');
+      if (show) { el.classList.remove('hidden'); el.classList.add('flex'); }
+      else { el.classList.add('hidden'); el.classList.remove('flex'); }
+    }
+
+    function requestResetData() {
+      document.getElementById('confirmModalTitle').textContent = '데모 데이터 초기화';
+      document.getElementById('confirmModalMsg').textContent = '브라우저에 저장된 모든 수정 내역을 초기화하고, 2026-12-06 기준 시연용 통합 데이터로 복구하시겠습니까?';
+      document.getElementById('confirmModalBtn').onclick = () => {
+        appState = getInitialData();
+        saveState();
+        closeModal('confirmModal');
+        renderAll();
+        showToast('초기 시연용 데모 데이터로 복구되었습니다.', 'success');
+      };
+      openModal('confirmModal');
+    }
+
+    function handleDateChange(val) {
+      appState.selectedDate = val || '2026-12-06';
+      saveState();
+      renderAll();
+      showToast(`조회 일자가 ${appState.selectedDate}로 변경되었습니다.`, 'info');
+    }
+
+    function handleRoleChange(val) {
+      appState.role = val;
+      saveState();
+      renderAll();
+      showToast(`[${ROLE_META[val].title}]로 전환되었습니다.`, 'info');
+    }
+
+    function switchTab(tabId, subTab = null) {
+      currentTab = tabId;
+      if (tabId === 'resources' && subTab) resourceSubTab = subTab;
+      if (tabId === 'preflight' && subTab) preflightSubTab = subTab;
+      toggleMobileDrawer(false);
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // 배지 헬퍼
+    function badge(text, tone = 'slate') {
+      const map = {
+        emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        amber: 'bg-amber-50 text-amber-700 border-amber-300',
+        rose: 'bg-rose-50 text-rose-700 border-rose-300',
+        blue: 'bg-blue-50 text-blue-700 border-blue-200',
+        navy: 'bg-navy-50 text-navy-700 border-navy-200',
+        teal: 'bg-tealmil-50 text-tealmil-700 border-tealmil-200',
+        slate: 'bg-slate-100 text-slate-600 border-slate-200'
+      };
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap ${map[tone] || map.slate}">${text}</span>`;
+    }
+
+    function statusBadge(val) {
+      if (['조정완료','협조완료','완료','가동','가능','양호','승인완료','중첩없음','확인완료','정상보고','종결'].includes(val)) return badge(val, 'emerald');
+      if (['조건부','조치중','제한','주의','협조중','분리조정','변경','지연','조치필요','보통'].includes(val)) return badge(val, 'amber');
+      if (['보류','취소','불가','미확인','중첩우려','중첩주의','비정상','높음','사격장인접'].includes(val)) return badge(val, 'rose');
+      if (['진행','진행중','유인기'].includes(val)) return badge(val, 'blue');
+      if (['무인기'].includes(val)) return badge(val, 'teal');
+      return badge(val, 'slate');
+    }
+
+    function calcRisk(p, s) {
+      const score = Number(p) * Number(s);
+      if (score >= 15) return { score, level: '높음', cls: 'bg-rose-600 text-white', tone: 'rose' };
+      if (score >= 6) return { score, level: '보통', cls: 'bg-amber-500 text-white', tone: 'amber' };
+      return { score, level: '낮음', cls: 'bg-emerald-600 text-white', tone: 'emerald' };
+    }
+
+    // 네비게이션 렌더링
+    function renderChrome() {
+      const role = appState.role || 'ops';
+      document.getElementById('globalDatePicker').value = appState.selectedDate;
+      document.getElementById('mobileDatePicker').value = appState.selectedDate;
+      document.getElementById('roleSelector').value = role;
+      document.getElementById('sidebarRoleBadge').textContent = ROLE_META[role].badge;
+      document.getElementById('sidebarRoleDesc').textContent = ROLE_META[role].desc;
+
+      // 역할별 포커스 배너
+      document.getElementById('roleFocusBanner').innerHTML = `
+        <div class="px-4 py-2.5 rounded-xl border ${ROLE_META[role].bannerBg} flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-user-shield"></i>
+            <span class="font-extrabold">${ROLE_META[role].title}:</span>
+            <span class="opacity-90">${ROLE_META[role].desc}</span>
+          </div>
+          ${role === 'hq' ? `<button onclick="switchTab('missions')" class="px-2.5 py-1 rounded-lg bg-tealmil-700 text-white font-bold hover:bg-tealmil-800">미결재 임무 확인</button>` : ''}
+          ${role === 'unit' ? `<button onclick="switchTab('preflight')" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-bold hover:bg-amber-700">비행전 확인 바로가기</button>` : ''}
+        </div>
+      `;
+
+      // 데스크톱 사이드바
+      document.getElementById('desktopNav').innerHTML = MENU_GROUPS.map(g => `
+        <div>
+          <p class="px-3 mb-1.5 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">${g.title}</p>
+          <div class="space-y-1">
+            ${g.items.map(item => {
+              const active = currentTab === item.id;
+              return `
+                <button onclick="switchTab('${item.id}')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs sm:text-[13px] font-bold transition ${
+                  active ? 'bg-navy-700 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-navy-900'
+                }">
+                  <i class="fa-solid ${item.icon} w-4 text-center ${active ? 'text-tealmil-100' : 'text-slate-400'}"></i>
+                  <span class="truncate">${item.label}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      // 모바일 하단 5버튼 (4 핵심 + 더보기)
+      const mobilePrimary = [
+        { id: 'dashboard', short: '요약', icon: 'fa-chart-pie' },
+        { id: 'missions', short: '운항현황', icon: 'fa-helicopter' },
+        { id: 'resources', short: '자원·환경', icon: 'fa-cubes-stacked' },
+        { id: 'preflight', short: '전확인', icon: 'fa-clipboard-check' }
+      ];
+      document.getElementById('mobileNav').innerHTML = mobilePrimary.map(m => `
+        <button onclick="switchTab('${m.id}')" class="flex flex-col items-center justify-center py-1 rounded-lg ${currentTab === m.id ? 'text-navy-700 font-extrabold bg-navy-50' : 'text-slate-500 font-medium'}">
+          <i class="fa-solid ${m.icon} text-base mb-0.5"></i>
+          <span class="text-[10px]">${m.short}</span>
+        </button>
+      `).join('') + `
+        <button onclick="toggleMobileDrawer(true)" class="flex flex-col items-center justify-center py-1 rounded-lg ${['uav','changes','safety'].includes(currentTab) ? 'text-tealmil-700 font-extrabold bg-tealmil-50' : 'text-slate-500 font-medium'}">
+          <i class="fa-solid fa-bars text-base mb-0.5"></i>
+          <span class="text-[10px]">더보기</span>
+        </button>
+      `;
+
+      // 모바일 드로어 전체 링크
+      const allItems = MENU_GROUPS.flatMap(g => g.items);
+      document.getElementById('mobileDrawerLinks').innerHTML = allItems.map(item => `
+        <button onclick="switchTab('${item.id}')" class="flex items-center gap-2 p-3 rounded-xl border text-xs font-bold ${
+          currentTab === item.id ? 'bg-navy-700 text-white border-navy-700' : 'bg-slate-50 text-slate-700 border-slate-200'
+        }">
+          <i class="fa-solid ${item.icon}"></i><span>${item.label}</span>
+        </button>
+      `).join('');
+    }
+
+    // ==================== 1. 일일요약 & 체계도 (Dashboard) ====================
+    function renderDashboard() {
+      const date = appState.selectedDate;
+      const missions = appState.missions.filter(m => m.date === date);
+      const mannedCnt = missions.filter(m => m.category === '유인기').length;
+      const uavCnt = missions.filter(m => m.category === '무인기').length;
+
+      // 6대 집계
+      const totalPlanned = missions.length;
+      const totalAdjusted = missions.filter(m => m.controlStatus === '조정완료').length;
+      const totalCondHold = missions.filter(m => ['조건부','보류'].includes(m.controlStatus)).length;
+      const totalHighRisk = missions.filter(m => m.risk === '높음').length;
+      const totalUnconfirmedUav = missions.filter(m => m.uavInfo === '미확인').length;
+      const totalCompleted = missions.filter(m => m.progress === '완료').length;
+
+      // 자원·환경 요약
+      const acTotal = appState.aircrafts.length;
+      const acReady = appState.aircrafts.filter(a => a.status === '가동').length;
+      const acLim = appState.aircrafts.filter(a => a.status === '제한').length;
+      const acDown = appState.aircrafts.filter(a => a.status === '불가').length;
+      const acRate = acTotal ? Math.round((acReady / acTotal) * 100) : 0;
+
+      const pAvail = appState.personnel.filter(p => p.avail === '가능').length;
+      const pFatigue = appState.personnel.filter(p => p.hours >= 4.0).length;
+
+      const asWarn = appState.airspaces.filter(a => ['중첩우려','사격장인접'].includes(a.overlap)).length;
+      const wxWarn = appState.weathers.filter(w => ['주의','제한'].includes(w.impact)).length;
+
+      // 4대 KPI
+      const kpiShare = totalPlanned ? Math.round((missions.filter(m => m.uavInfo !== '미확인').length / totalPlanned) * 100) : 100;
+      const kpiRisk = totalPlanned ? Math.round((missions.filter(m => m.approvals.commander).length / totalPlanned) * 100) : 100;
+      const kpiCoord = appState.uavCoords.length ? Math.round((appState.uavCoords.filter(u => u.result === '협조완료').length / appState.uavCoords.length) * 100) : 100;
+      const kpiSms = appState.safetyReports.length ? Math.round((appState.safetyReports.filter(r => r.status === '완료').length / appState.safetyReports.length) * 100) : 100;
+
+      // 자동 경고 스캔
+      const alerts = [];
+      missions.forEach(m => {
+        if (m.uavInfo === '미확인') alerts.push({ level: 'rose', title: `[무인기 미확인] ${m.id} (${m.aircraft})`, desc: `${m.area} · ${m.planDep}~${m.planArr} 무인기 중첩 우려 → 조건부/보류 권고`, action: `openMissionDetail('${m.id}')` });
+        if (m.risk === '높음') alerts.push({ level: 'rose', title: `[고위험 임무] ${m.id} (${m.aircraft})`, desc: `${m.area} · ${m.note}`, action: `openMissionDetail('${m.id}')` });
+      });
+      appState.personnel.filter(p => p.hours >= 4.0).forEach(p => {
+        alerts.push({ level: 'amber', title: `[피로·집중편성 주의] ${p.name} (${p.unit})`, desc: `당일 비행시간 ${p.hours}시간 누적 (4.0h 이상) — 추가 임무 제한 권고`, action: `switchTab('resources','personnel')` });
+      });
+      appState.aircrafts.filter(a => a.status !== '가동').forEach(a => {
+        alerts.push({ level: a.status === '불가' ? 'rose' : 'amber', title: `[장비 ${a.status}] ${a.model} ${a.tail} (${a.unit})`, desc: `${a.defect} (예상 해소: ${a.eta})`, action: `switchTab('resources','aircraft')` });
+      });
+
+      return `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-navy-900">일일요약 및 통합 운항관리체계 구상도</h2>
+            <p class="text-xs text-slate-500">기준일: <strong class="text-navy-700">${date}</strong> · 모든 지표는 등록된 FOM·OCC 대장에서 실시간 자동 산출됩니다.</p>
+          </div>
+        </div>
+
+        <!-- 육군항공 통합 운항관리체계 구상 흐름도 (Interactive Visual Architecture Card) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 print-break-inside">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs sm:text-sm font-extrabold text-navy-900"><i class="fa-solid fa-diagram-project text-tealmil-700 mr-1.5"></i>육군항공 통합 운항관리체계 구상 (클릭하여 해당 메뉴 이동)</h3>
+            <span class="text-[11px] font-semibold text-slate-400">3단계 지휘·통제 구조</span>
+          </div>
+          <div class="max-w-3xl mx-auto flex flex-col items-center gap-2">
+            <!-- Tier 1 -->
+            <div onclick="handleRoleChange('hq'); switchTab('missions');" class="w-full p-3.5 rounded-xl bg-navy-700 text-white text-center cursor-pointer hover:bg-navy-800 transition shadow-sm">
+              <div class="text-xs sm:text-sm font-extrabold">상급부대 운항통제</div>
+              <div class="text-[11px] text-navy-100 mt-0.5">임무 우선순위 결정 · 운항지침 하달 · 최종 종합·조정</div>
+            </div>
+            <i class="fa-solid fa-arrow-down text-slate-400 text-xs"></i>
+            <!-- Tier 2 -->
+            <div class="w-full p-3.5 rounded-xl bg-tealmil-700 text-white shadow-sm space-y-2.5">
+              <div onclick="switchTab('missions')" class="text-center cursor-pointer">
+                <div class="text-xs sm:text-sm font-extrabold">유·무인기 통합 운항관리 (정작과 / OCC)</div>
+                <div class="text-[11px] text-tealmil-100">일일 운항현황 종합 및 공역·자원 조정통제</div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <div onclick="switchTab('resources','aircraft')" class="bg-white/95 text-slate-800 rounded-lg p-3 cursor-pointer hover:bg-white transition">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-extrabold text-navy-800"><i class="fa-solid fa-helicopter mr-1"></i>유인기 운항정보</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-navy-100 text-navy-800">${mannedCnt}건 · 가동 ${acReady}/${acTotal}</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500">항공기 가동상태, 조종사 편성, 임무, 기상, 비행시간</p>
+                </div>
+                <div onclick="switchTab('uav')" class="bg-white/95 text-slate-800 rounded-lg p-3 cursor-pointer hover:bg-white transition">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-extrabold text-tealmil-800"><i class="fa-solid fa-tower-broadcast mr-1"></i>무인기 운항정보</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-tealmil-100 text-tealmil-800">${uavCnt}건 · 협조 ${appState.uavCoords.length}건</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500">운용시간, 운용공역, 비행경로, 운용고도, 운용상태</p>
+                </div>
+              </div>
+            </div>
+            <i class="fa-solid fa-arrow-down text-slate-400 text-xs"></i>
+            <!-- Tier 3 -->
+            <div onclick="handleRoleChange('unit'); switchTab('preflight');" class="w-full p-3 rounded-xl bg-slate-100 border border-slate-300 text-slate-800 text-center cursor-pointer hover:bg-slate-200/70 transition">
+              <div class="text-xs sm:text-sm font-extrabold">예하 운항부대 (항공대대 · 무인기 운용부대)</div>
+              <div class="text-[11px] text-slate-600 mt-0.5">운항계획 제출 → 비행전 안전확인·임무 수행 → 결과·위험요인 보고</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6대 일일 운항 집계 카드 -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+          ${miniStat('계획 임무', totalPlanned, '건', 'fa-plane-departure', 'bg-navy-50 text-navy-700', 'missions')}
+          ${miniStat('조정 완료', totalAdjusted, '건', 'fa-circle-check', 'bg-emerald-50 text-emerald-700', 'missions')}
+          ${miniStat('조건부 / 보류', totalCondHold, '건', 'fa-circle-pause', 'bg-amber-50 text-amber-700', 'missions')}
+          ${miniStat('위험도 높음', totalHighRisk, '건', 'fa-triangle-exclamation', 'bg-rose-50 text-rose-700', 'safety')}
+          ${miniStat('무인기 미확인', totalUnconfirmedUav, '건', 'fa-satellite-dish', 'bg-rose-50 text-rose-700', 'uav')}
+          ${miniStat('실제 임무완료', totalCompleted, '건', 'fa-flag-checkered', 'bg-blue-50 text-blue-700', 'missions')}
+        </div>
+
+        <!-- 자원·환경 가동 요약 카드 (3종) -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div onclick="switchTab('resources','aircraft')" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:border-navy-300 cursor-pointer transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-600"><i class="fa-solid fa-wrench text-navy-600 mr-1.5"></i>항공기·무인기 가동률</span>
+              <span class="text-lg font-extrabold text-navy-800">${acRate}%</span>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-2 mb-2"><div class="bg-navy-700 h-2 rounded-full" style="width:${acRate}%"></div></div>
+            <p class="text-xs text-slate-500">가동 <strong class="text-emerald-700">${acReady}</strong> · 제한 <strong class="text-amber-700">${acLim}</strong> · 불가 <strong class="text-rose-700">${acDown}</strong> (총 ${acTotal}대)</p>
+          </div>
+          <div onclick="switchTab('resources','personnel')" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:border-navy-300 cursor-pointer transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-600"><i class="fa-solid fa-user-helmet-safety text-tealmil-700 mr-1.5"></i>임무 가능 인원 & 피로 주의</span>
+              <span class="text-lg font-extrabold text-tealmil-700">${pAvail}명</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-3">전체 ${appState.personnel.length}명 중 가능 ${pAvail}명 · <strong class="${pFatigue > 0 ? 'text-amber-700' : 'text-emerald-700'}">집중편성(4h↑) 주의 ${pFatigue}명</strong></p>
+          </div>
+          <div onclick="switchTab('resources','env')" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:border-navy-300 cursor-pointer transition">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-600"><i class="fa-solid fa-cloud-sun-rain text-amber-600 mr-1.5"></i>공역·기상·NOTAM 주의</span>
+              <span class="text-lg font-extrabold text-amber-700">${asWarn + wxWarn}건</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-3">공역 중첩/제한 <strong class="text-rose-700">${asWarn}건</strong> · 기상 주의/제한 <strong class="text-amber-700">${wxWarn}건</strong></p>
+          </div>
+        </div>
+
+        <!-- 하단 2컬럼: 자동 경고 패널 + 4대 KPI -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>자동 경고 및 통제 권고 패널
+              </h3>
+              <span class="text-xs font-bold text-slate-500">${alerts.length}건 식별</span>
+            </div>
+            <div class="space-y-2">
+              ${alerts.length === 0 ? `<div class="p-5 text-center rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold">현재 식별된 경고 사항이 없습니다.</div>` : alerts.map(a => `
+                <div onclick="${a.action}" class="p-3 rounded-xl border cursor-pointer transition hover:shadow-sm flex items-start justify-between gap-2 ${
+                  a.level === 'rose' ? 'bg-rose-50/70 border-rose-200' : 'bg-amber-50/70 border-amber-200'
+                }">
+                  <div class="text-xs">
+                    <p class="font-extrabold ${a.level === 'rose' ? 'text-rose-900' : 'text-amber-900'}">${a.title}</p>
+                    <p class="text-slate-600 mt-0.5">${a.desc}</p>
+                  </div>
+                  <span class="text-[11px] font-bold text-navy-700 shrink-0 underline">확인</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <h3 class="text-sm font-extrabold text-slate-900 mb-4"><i class="fa-solid fa-bullseye text-navy-700 mr-1.5"></i>시범운영 4대 성과지표 (KPI)</h3>
+            <div class="space-y-4">
+              ${kpiBar('운항계획 사전 공유율', kpiShare, 'bg-navy-700')}
+              ${kpiBar('사전 위험성 검토율', kpiRisk, 'bg-tealmil-600')}
+              ${kpiBar('협조사항 이행률', kpiCoord, 'bg-emerald-600')}
+              ${kpiBar('위험요인 개선율', kpiSms, 'bg-amber-500')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function miniStat(label, val, unit, icon, cls, tab) {
+      return `
+        <div onclick="switchTab('${tab}')" class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm hover:shadow-md hover:border-navy-200 transition cursor-pointer">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold text-slate-500">${label}</span>
+            <div class="w-7 h-7 rounded-lg flex items-center justify-center ${cls}"><i class="fa-solid ${icon} text-xs"></i></div>
+          </div>
+          <div class="flex items-baseline gap-1"><span class="text-xl font-extrabold text-slate-900">${val}</span><span class="text-[11px] text-slate-500">${unit}</span></div>
+        </div>
+      `;
+    }
+
+    function kpiBar(label, pct, color) {
+      return `
+        <div>
+          <div class="flex justify-between text-xs mb-1"><span class="font-bold text-slate-700">${label}</span><span class="font-extrabold text-slate-900">${pct}%</span></div>
+          <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden"><div class="${color} h-2.5 rounded-full transition-all" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    }
+
+    // ==================== 2. 일일 통합 운항현황 (서식 1 + FOM 서식 01) ====================
+    function renderMissions() {
+      const filtered = appState.missions.filter(m => {
+        const q = missionFilters.q.toLowerCase();
+        const mq = !q || m.id.toLowerCase().includes(q) || m.unit.toLowerCase().includes(q) || m.aircraft.toLowerCase().includes(q) || m.pilot.toLowerCase().includes(q) || m.area.toLowerCase().includes(q);
+        const mc = missionFilters.category === '전체' || m.category === missionFilters.category;
+        const mr = missionFilters.reportType === '전체' || m.reportType === missionFilters.reportType;
+        const mp = missionFilters.progress === '전체' || (missionFilters.progress === '조건부/보류' ? ['조건부','보류'].includes(m.controlStatus) : m.progress === missionFilters.progress);
+        return mq && mc && mr && mp;
+      });
+
+      return `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-navy-900">일일 통합 운항현황 (유·무인기 통합 · 서식 1 + OFP)</h2>
+            <p class="text-xs text-slate-500">임무번호를 클릭하면 3단계 통제 결재(작성→부대장→상급부대) 및 연계 서식을 통합 조회할 수 있습니다.</p>
+          </div>
+          <button onclick="openNewMissionModal()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-navy-700 text-white hover:bg-navy-800 shadow-sm">
+            <i class="fa-solid fa-plus"></i>신규 임무 등록
+          </button>
+        </div>
+
+        <!-- 필터 바 -->
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap gap-2.5 items-center justify-between">
+          <div class="relative flex-1 min-w-[200px]">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="text" value="${missionFilters.q}" oninput="missionFilters.q=this.value; renderMainContent();" placeholder="임무번호, 부대, 기종, 조종사, 공역 검색..." class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-navy-600 focus:outline-none" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <select onchange="missionFilters.category=this.value; renderMainContent();" class="rounded-lg border border-slate-200 px-2.5 py-1.5 bg-slate-50 font-bold">
+              <option value="전체" ${missionFilters.category==='전체'?'selected':''}>구분: 전체</option>
+              <option value="유인기" ${missionFilters.category==='유인기'?'selected':''}>유인기</option>
+              <option value="무인기" ${missionFilters.category==='무인기'?'selected':''}>무인기</option>
+            </select>
+            <select onchange="missionFilters.reportType=this.value; renderMainContent();" class="rounded-lg border border-slate-200 px-2.5 py-1.5 bg-slate-50 font-bold">
+              <option value="전체" ${missionFilters.reportType==='전체'?'selected':''}>보고: 전체</option>
+              <option value="계획" ${missionFilters.reportType==='계획'?'selected':''}>계획</option>
+              <option value="변경" ${missionFilters.reportType==='변경'?'selected':''}>변경</option>
+              <option value="결과" ${missionFilters.reportType==='결과'?'selected':''}>결과</option>
+            </select>
+            <select onchange="missionFilters.progress=this.value; renderMainContent();" class="rounded-lg border border-slate-200 px-2.5 py-1.5 bg-slate-50 font-bold">
+              <option value="전체" ${missionFilters.progress==='전체'?'selected':''}>상태: 전체</option>
+              <option value="계획" ${missionFilters.progress==='계획'?'selected':''}>계획</option>
+              <option value="진행" ${missionFilters.progress==='진행'?'selected':''}>진행</option>
+              <option value="완료" ${missionFilters.progress==='완료'?'selected':''}>완료</option>
+              <option value="취소" ${missionFilters.progress==='취소'?'selected':''}>취소</option>
+              <option value="조건부/보류" ${missionFilters.progress==='조건부/보류'?'selected':''}>조건부/보류</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 테이블 뷰 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="py-3 px-3 font-bold">임무번호</th>
+                  <th class="py-3 px-2 font-bold">구분/보고</th>
+                  <th class="py-3 px-2 font-bold">부대/기종</th>
+                  <th class="py-3 px-2 font-bold">조종사/운용자</th>
+                  <th class="py-3 px-2 font-bold">운용공역/시간</th>
+                  <th class="py-3 px-2 font-bold">무인기·공역</th>
+                  <th class="py-3 px-2 font-bold">위험도/통제</th>
+                  <th class="py-3 px-2 font-bold">3단계 결재</th>
+                  <th class="py-3 px-2 font-bold">진행상태</th>
+                  <th class="py-3 px-2 font-bold text-center">수정</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${filtered.map(m => {
+                  const ap = m.approvals || {};
+                  const apDots = `
+                    <div class="flex items-center gap-1" title="작성→부대장→상급부대">
+                      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${ap.writer ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400'}">작</span>
+                      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${ap.commander ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400'}">부</span>
+                      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${ap.hq ? 'bg-navy-700 text-white' : 'bg-slate-100 text-slate-400'}">상</span>
+                    </div>
+                  `;
+                  return `
+                    <tr class="hover:bg-slate-50 transition">
+                      <td class="py-3 px-3">
+                        <button onclick="openMissionDetail('${m.id}')" class="font-extrabold text-navy-700 hover:underline text-left">${m.id}</button>
+                        <div class="text-[10px] text-slate-400">${m.date}</div>
+                      </td>
+                      <td class="py-3 px-2 space-y-1">
+                        <div>${statusBadge(m.category)}</div>
+                        <div class="text-[10px] font-bold text-slate-500">[${m.reportType}]</div>
+                      </td>
+                      <td class="py-3 px-2">
+                        <div class="font-bold text-slate-800">${m.unit}</div>
+                        <div class="text-[11px] text-slate-500">${m.aircraft}</div>
+                      </td>
+                      <td class="py-3 px-2 font-medium text-slate-700">${m.pilot}</td>
+                      <td class="py-3 px-2">
+                        <div class="font-semibold text-slate-800">${m.area}</div>
+                        <div class="text-[11px] text-slate-500">${m.planDep}~${m.planArr}</div>
+                      </td>
+                      <td class="py-3 px-2">${m.uavInfo === '미확인' ? statusBadge('미확인') : `<span class="text-slate-600">${m.uavInfo}</span>`}</td>
+                      <td class="py-3 px-2 space-y-1">
+                        <div>${statusBadge(m.risk)}</div>
+                        <div>${statusBadge(m.controlStatus)}</div>
+                      </td>
+                      <td class="py-3 px-2 cursor-pointer" onclick="openMissionDetail('${m.id}')">${apDots}</td>
+                      <td class="py-3 px-2">${statusBadge(m.progress)}</td>
+                      <td class="py-3 px-2 text-center">
+                        <button onclick="openEditMissionModal('${m.id}')" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 hover:text-navy-800"><i class="fa-solid fa-pen-to-square"></i></button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openNewMissionModal() {
+      document.getElementById('missionFormTitle').textContent = '신규 통합 운항계획 등록 (서식 1 + OFP)';
+      document.getElementById('mf_editId').value = '';
+      document.getElementById('missionForm').reset();
+      document.getElementById('mf_date').value = appState.selectedDate;
+      document.getElementById('mf_id').value = `MSN-261206-${String(appState.missions.length + 1).padStart(2, '0')}`;
+      document.getElementById('mf_planDep').value = '16:00';
+      document.getElementById('mf_planArr').value = '17:30';
+      document.getElementById('mf_autoWarning').classList.add('hidden');
+      openModal('missionFormModal');
+    }
+
+    function openEditMissionModal(id) {
+      const m = appState.missions.find(x => x.id === id);
+      if (!m) return;
+      document.getElementById('missionFormTitle').textContent = `운항계획 수정 (${m.id})`;
+      document.getElementById('mf_editId').value = m.id;
+      document.getElementById('mf_date').value = m.date;
+      document.getElementById('mf_id').value = m.id;
+      document.getElementById('mf_category').value = m.category;
+      document.getElementById('mf_reportType').value = m.reportType;
+      document.getElementById('mf_unit').value = m.unit;
+      document.getElementById('mf_aircraft').value = m.aircraft;
+      document.getElementById('mf_type').value = m.type;
+      document.getElementById('mf_pilot').value = m.pilot;
+      document.getElementById('mf_area').value = m.area;
+      document.getElementById('mf_planDep').value = m.planDep;
+      document.getElementById('mf_planArr').value = m.planArr;
+      document.getElementById('mf_uavInfo').value = m.uavInfo;
+      document.getElementById('mf_risk').value = m.risk;
+      document.getElementById('mf_controlStatus').value = m.controlStatus;
+      document.getElementById('mf_progress').value = m.progress;
+      document.getElementById('mf_note').value = m.note || '';
+      checkMissionAutoRecommend();
+      openModal('missionFormModal');
+    }
+
+    function checkMissionAutoRecommend() {
+      const uav = document.getElementById('mf_uavInfo').value;
+      const risk = document.getElementById('mf_risk').value;
+      const box = document.getElementById('mf_autoWarning');
+      const txt = document.getElementById('mf_autoWarningText');
+      const ctrl = document.getElementById('mf_controlStatus');
+      if (risk === '높음') {
+        box.classList.remove('hidden');
+        txt.textContent = '종합 위험도가 [높음]입니다. 조정·통제 상태를 [보류]로 설정할 것을 권고합니다.';
+        ctrl.value = '보류';
+      } else if (uav === '미확인') {
+        box.classList.remove('hidden');
+        txt.textContent = '무인기/공역 정보가 [미확인]입니다. 공역 중첩 예방을 위해 [조건부]로 설정하십시오.';
+        ctrl.value = '조건부';
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    function saveMission(e) {
+      e.preventDefault();
+      const editId = document.getElementById('mf_editId').value;
+      const nowTime = new Date().toTimeString().slice(0, 5);
+      const data = {
+        id: document.getElementById('mf_id').value.trim(),
+        date: document.getElementById('mf_date').value,
+        category: document.getElementById('mf_category').value,
+        reportType: document.getElementById('mf_reportType').value,
+        unit: document.getElementById('mf_unit').value.trim(),
+        aircraft: document.getElementById('mf_aircraft').value.trim(),
+        type: document.getElementById('mf_type').value,
+        pilot: document.getElementById('mf_pilot').value.trim(),
+        area: document.getElementById('mf_area').value.trim(),
+        planDep: document.getElementById('mf_planDep').value,
+        planArr: document.getElementById('mf_planArr').value,
+        uavInfo: document.getElementById('mf_uavInfo').value,
+        risk: document.getElementById('mf_risk').value,
+        controlStatus: document.getElementById('mf_controlStatus').value,
+        progress: document.getElementById('mf_progress').value,
+        note: document.getElementById('mf_note').value.trim(),
+        approvals: { writer: `담당자 (${nowTime})`, commander: '', hq: '' }
+      };
+      if (editId) {
+        const idx = appState.missions.findIndex(x => x.id === editId);
+        if (idx > -1) { data.approvals = appState.missions[idx].approvals; appState.missions[idx] = data; }
+        showToast(`${data.id} 수정 완료`, 'success');
+      } else {
+        appState.missions.unshift(data);
+        showToast(`${data.id} 신규 등록 완료`, 'success');
+      }
+      saveState();
+      closeModal('missionFormModal');
+      renderAll();
+    }
+
+    // 임무 상세 드릴다운 + 3단계 결재 인터랙션
+    function openMissionDetail(missionId) {
+      const m = appState.missions.find(x => x.id === missionId);
+      if (!m) return;
+      const ap = m.approvals || { writer: '', commander: '', hq: '' };
+      const pf = appState.preflight[missionId];
+      const uavs = appState.uavCoords.filter(u => u.missionId === missionId);
+      const logs = appState.changeLogs.filter(l => l.missionId === missionId);
+      const sms = appState.safetyReports.filter(r => r.missionId === missionId);
+
+      document.getElementById('detailModalTitle').textContent = `${m.id} · ${m.aircraft} (${m.unit})`;
+      document.getElementById('detailModalBody').innerHTML = `
+        <!-- 3단계 확인 및 통제 결재선 -->
+        <div class="bg-navy-50 rounded-xl p-4 border border-navy-200">
+          <div class="flex items-center justify-between mb-3">
+            <h4 class="text-xs font-extrabold text-navy-900"><i class="fa-solid fa-stamp mr-1.5"></i>3단계 확인 및 통제 결재선 (클릭하여 승인/취소 토글)</h4>
+            <span class="text-[10px] text-slate-500">※ 공식 비행승인 대체 불가</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            ${approvalBox(m.id, 'writer', '1. 작성 (담당자)', ap.writer)}
+            ${approvalBox(m.id, 'commander', '2. 부대장 검토·통제', ap.commander)}
+            ${approvalBox(m.id, 'hq', '3. 상급부대 종합·조정', ap.hq)}
+          </div>
+        </div>
+
+        <!-- 기본 정보 -->
+        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h4 class="text-xs font-extrabold text-slate-800">기본 운항계획 정보</h4>
+            <div class="flex gap-1.5">${statusBadge(m.category)} ${statusBadge(m.risk)} ${statusBadge(m.controlStatus)} ${statusBadge(m.progress)}</div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div><span class="text-slate-400 block">임무구분</span><span class="font-bold">${m.type} (${m.reportType})</span></div>
+            <div><span class="text-slate-400 block">조종사/운용자</span><span class="font-bold">${m.pilot}</span></div>
+            <div><span class="text-slate-400 block">운용공역</span><span class="font-bold">${m.area}</span></div>
+            <div><span class="text-slate-400 block">계획시간</span><span class="font-bold">${m.planDep}~${m.planArr}</span></div>
+          </div>
+          ${m.note ? `<p class="mt-3 pt-2 border-t border-slate-200 text-xs text-slate-600"><strong>특이사항:</strong> ${m.note}</p>` : ''}
+        </div>
+
+        <!-- 연계 요약 3컬럼 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+            <div class="font-bold text-navy-800 mb-1">비행전 확인 (서식 02)</div>
+            <p class="text-slate-600">완료 항목: <strong>${pf ? pf.checks.filter(c=>c==='확인완료').length : 0} / 8</strong></p>
+            <button onclick="closeModal('missionDetailModal'); selectedMissionForPreflight='${m.id}'; switchTab('preflight','checklist');" class="mt-2 text-navy-600 font-bold hover:underline">체크리스트 이동 →</button>
+          </div>
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+            <div class="font-bold text-tealmil-700 mb-1">유·무인기 협조 (서식 05)</div>
+            <p class="text-slate-600">연계 협조: <strong>${uavs.length}건</strong></p>
+            <button onclick="closeModal('missionDetailModal'); switchTab('uav');" class="mt-2 text-tealmil-700 font-bold hover:underline">협조기록 이동 →</button>
+          </div>
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
+            <div class="font-bold text-rose-700 mb-1">상황조치 / SMS 보고</div>
+            <p class="text-slate-600">상황 ${logs.length}건 · SMS ${sms.length}건</p>
+            <button onclick="closeModal('missionDetailModal'); switchTab('changes');" class="mt-2 text-rose-700 font-bold hover:underline">상황조치 이동 →</button>
+          </div>
+        </div>
+      `;
+      openModal('missionDetailModal');
+    }
+
+    function approvalBox(missionId, stage, label, val) {
+      const done = Boolean(val);
+      return `
+        <button onclick="toggleApproval('${missionId}','${stage}')" class="p-3 rounded-xl border text-left transition ${
+          done ? 'bg-white border-emerald-300 shadow-xs' : 'bg-slate-100/80 border-slate-200 hover:bg-white'
+        }">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-slate-700">${label}</span>
+            <i class="fa-solid ${done ? 'fa-circle-check text-emerald-600' : 'fa-circle-dot text-slate-300'}"></i>
+          </div>
+          <div class="text-[11px] ${done ? 'text-emerald-700 font-bold' : 'text-slate-400'}">${done ? val : '미결재 (클릭하여 승인)'}</div>
+        </button>
+      `;
+    }
+
+    function toggleApproval(missionId, stage) {
+      const m = appState.missions.find(x => x.id === missionId);
+      if (!m) return;
+      if (!m.approvals) m.approvals = { writer: '', commander: '', hq: '' };
+      const now = new Date().toTimeString().slice(0, 5);
+      const names = { writer: '대위 김운항', commander: '중령 부대장', hq: '소령 상급통제관' };
+      m.approvals[stage] = m.approvals[stage] ? '' : `${names[stage]} (${now})`;
+      saveState();
+      openMissionDetail(missionId);
+      renderMainContent();
+      showToast('결재 상태가 업데이트되었습니다.', 'success');
+    }
+
+    // ==================== 3. 자원·환경 현황 (OCC 3종 서식) ====================
+    function renderResources() {
+      return `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-navy-900">자원·환경 현황 (OCC 3종 통합 서식)</h2>
+            <p class="text-xs text-slate-500">항공기 가동률, 조종사·운용자 피로도, 공역·기상·NOTAM 현황을 통합 관리합니다.</p>
+          </div>
+          <div class="flex gap-1.5 bg-slate-200/80 p-1 rounded-xl w-full sm:w-fit">
+            <button onclick="resourceSubTab='aircraft'; renderMainContent();" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-bold transition ${resourceSubTab==='aircraft'?'bg-white text-navy-800 shadow-sm':'text-slate-600'}">서식 2. 항공기 가동</button>
+            <button onclick="resourceSubTab='personnel'; renderMainContent();" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-bold transition ${resourceSubTab==='personnel'?'bg-white text-navy-800 shadow-sm':'text-slate-600'}">서식 3. 조종사·운용자</button>
+            <button onclick="resourceSubTab='env'; renderMainContent();" class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-bold transition ${resourceSubTab==='env'?'bg-white text-navy-800 shadow-sm':'text-slate-600'}">서식 4. 공역·기상</button>
+          </div>
+        </div>
+        ${resourceSubTab === 'aircraft' ? renderAircraftTab() : resourceSubTab === 'personnel' ? renderPersonnelTab() : renderEnvTab()}
+      `;
+    }
+
+    function renderAircraftTab() {
+      const total = appState.aircrafts.length;
+      const ready = appState.aircrafts.filter(a => a.status === '가동').length;
+      const lim = appState.aircrafts.filter(a => a.status === '제한').length;
+      const down = appState.aircrafts.filter(a => a.status === '불가').length;
+      const rate = total ? Math.round((ready / total) * 100) : 0;
+
+      return `
+        <div class="flex flex-wrap gap-2">
+          ${badge(`전체 ${total}대`, 'navy')}
+          ${badge(`가동 ${ready}대`, 'emerald')}
+          ${badge(`제한 ${lim}대`, 'amber')}
+          ${badge(`불가 ${down}대`, 'rose')}
+          ${badge(`가동률 ${rate}%`, 'teal')}
+        </div>
+
+        <!-- 빠른 장비 등록 -->
+        <form onsubmit="addAircraft(event)" class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+          <input type="text" id="ac_unit" required placeholder="부대명" class="rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          <select id="ac_cat" class="rounded-lg border border-slate-300 px-2 py-1.5 bg-white"><option value="유인기">유인기</option><option value="무인기">무인기</option></select>
+          <input type="text" id="ac_model" required placeholder="기종/체계" class="rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          <input type="text" id="ac_tail" required placeholder="식별번호 (#102)" class="rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          <input type="text" id="ac_defect" placeholder="제한·결함 내용 (없으면 비움)" class="rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          <button type="submit" class="rounded-lg bg-navy-700 text-white font-bold py-1.5 hover:bg-navy-800">장비 추가</button>
+        </form>
+
+        <!-- 가. 장비별 가동현황 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 flex justify-between items-center">
+            <h3 class="text-xs sm:text-sm font-extrabold text-slate-800">가. 장비별 가동현황 (상태 배지 클릭 시 가동→제한→불가 순환)</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="py-2.5 px-3 font-bold">부대</th>
+                  <th class="py-2.5 px-3 font-bold">구분</th>
+                  <th class="py-2.5 px-3 font-bold">기종/체계 (식별번호)</th>
+                  <th class="py-2.5 px-3 font-bold">가동상태</th>
+                  <th class="py-2.5 px-3 font-bold">제한·결함 내용</th>
+                  <th class="py-2.5 px-3 font-bold">예상 해소일</th>
+                  <th class="py-2.5 px-3 font-bold">후속조치/담당</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${appState.aircrafts.map(a => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="py-2.5 px-3 font-bold text-slate-800">${a.unit}</td>
+                    <td class="py-2.5 px-3">${statusBadge(a.category)}</td>
+                    <td class="py-2.5 px-3 font-semibold">${a.model} <span class="text-slate-500">${a.tail}</span></td>
+                    <td class="py-2.5 px-3 cursor-pointer" onclick="cycleAircraftStatus('${a.id}')">${statusBadge(a.status)}</td>
+                    <td class="py-2.5 px-3 ${a.defect!=='없음'?'text-rose-700 font-semibold':'text-slate-500'}">${a.defect}</td>
+                    <td class="py-2.5 px-3 text-slate-600">${a.eta}</td>
+                    <td class="py-2.5 px-3 text-slate-600">${a.action}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 나. 정비 및 가동률 참고 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200"><h3 class="text-xs sm:text-sm font-extrabold text-slate-800">나. 정비 및 가동률 참고</h3></div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="py-2.5 px-3 font-bold">대상</th>
+                  <th class="py-2.5 px-3 font-bold">계획정비 일정</th>
+                  <th class="py-2.5 px-3 font-bold">비계획 정비 현황</th>
+                  <th class="py-2.5 px-3 font-bold">부품·지원 소요</th>
+                  <th class="py-2.5 px-3 font-bold">운항 영향 및 대책</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${appState.maintenanceRefs.map(r => `
+                  <tr>
+                    <td class="py-2.5 px-3 font-bold text-navy-800">${r.target}</td>
+                    <td class="py-2.5 px-3">${r.planned}</td>
+                    <td class="py-2.5 px-3 text-amber-700 font-semibold">${r.unplanned}</td>
+                    <td class="py-2.5 px-3">${r.parts}</td>
+                    <td class="py-2.5 px-3 text-slate-700">${r.impact}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function addAircraft(e) {
+      e.preventDefault();
+      const defect = document.getElementById('ac_defect').value.trim();
+      appState.aircrafts.unshift({
+        id: 'AC-' + Date.now().toString().slice(-4),
+        unit: document.getElementById('ac_unit').value.trim(),
+        category: document.getElementById('ac_cat').value,
+        model: document.getElementById('ac_model').value.trim(),
+        tail: document.getElementById('ac_tail').value.trim(),
+        status: defect ? '제한' : '가동',
+        defect: defect || '없음',
+        eta: defect ? '검토중' : '-',
+        action: defect ? '정비반 확인 필요' : '정상 가동'
+      });
+      saveState(); renderMainContent(); showToast('장비가 추가되었습니다.', 'success');
+    }
+
+    function cycleAircraftStatus(id) {
+      const a = appState.aircrafts.find(x => x.id === id);
+      if (!a) return;
+      const order = ['가동', '제한', '불가'];
+      a.status = order[(order.indexOf(a.status) + 1) % 3];
+      saveState(); renderMainContent();
+    }
+
+    function renderPersonnelTab() {
+      return `
+        <!-- 빠른 인원 추가 -->
+        <form onsubmit="addPersonnel(event)" class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+          <input type="text" id="p_unit" required placeholder="부대명" class="rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          <select id="p_role" class="rounded-lg border border-slate-300 px-2 py-1.5 bg-white"><option value="조종사">조종사</option><option value="운용자">운용자</option></select>
+          <input type="text" id="p_name" required placeholder="성명/식별" class="rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          <input type="text" id="p_qual" required placeholder="자격·기종" class="rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          <input type="number" step="0.5" min="0" max="10" id="p_hours" value="1.5" placeholder="당일 비행시간" class="rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          <button type="submit" class="rounded-lg bg-navy-700 text-white font-bold py-1.5 hover:bg-navy-800">인원 추가</button>
+        </form>
+
+        <!-- 가. 인원별 임무 가능 현황 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 flex justify-between items-center">
+            <h3 class="text-xs sm:text-sm font-extrabold text-slate-800">가. 인원별 임무 가능 현황 (당일 4.0시간 이상 피로·집중편성 자동 경고)</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="py-2.5 px-3 font-bold">부대 / 구분</th>
+                  <th class="py-2.5 px-3 font-bold">성명 / 자격</th>
+                  <th class="py-2.5 px-3 font-bold">가능 여부</th>
+                  <th class="py-2.5 px-3 font-bold">당일 편성/임무</th>
+                  <th class="py-2.5 px-3 font-bold">당일 비행·운용시간</th>
+                  <th class="py-2.5 px-3 font-bold">비고</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${appState.personnel.map(p => {
+                  const pct = Math.min(100, Math.round((p.hours / 5) * 100));
+                  const barCls = p.hours >= 4.0 ? 'bg-rose-600' : p.hours >= 3.0 ? 'bg-amber-500' : 'bg-emerald-600';
+                  return `
+                    <tr class="${p.hours >= 4.0 ? 'bg-amber-50/50' : 'hover:bg-slate-50'}">
+                      <td class="py-2.5 px-3"><div class="font-bold text-slate-800">${p.unit}</div><div class="text-[11px] text-slate-500">${p.role}</div></td>
+                      <td class="py-2.5 px-3"><div class="font-bold text-navy-800">${p.name}</div><div class="text-[11px] text-slate-500">${p.qual}</div></td>
+                      <td class="py-2.5 px-3">${statusBadge(p.avail)}</td>
+                      <td class="py-2.5 px-3 font-medium">${p.assigned}</td>
+                      <td class="py-2.5 px-3 min-w-[140px]">
+                        <div class="flex justify-between text-[11px] font-bold mb-1">
+                          <span class="${p.hours >= 4.0 ? 'text-rose-700' : 'text-slate-700'}">${p.hours.toFixed(1)}h</span>
+                          ${p.hours >= 4.0 ? '<span class="text-rose-600">피로 주의!</span>' : ''}
+                        </div>
+                        <div class="w-full bg-slate-200 rounded-full h-2"><div class="${barCls} h-2 rounded-full" style="width:${pct}%"></div></div>
+                      </td>
+                      <td class="py-2.5 px-3 text-slate-600">${p.note}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 나. 편성 검토사항 4종 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2.5">
+          <h3 class="text-xs sm:text-sm font-extrabold text-slate-800">나. 편성 검토사항 4종 (서식 3 하단)</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${appState.crewReviewChecks.map((c, idx) => `
+              <label class="flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer text-xs ${c.checked ? 'bg-emerald-50/60 border-emerald-200' : 'bg-slate-50 border-slate-200'}">
+                <input type="checkbox" ${c.checked?'checked':''} onchange="appState.crewReviewChecks[${idx}].checked=!appState.crewReviewChecks[${idx}].checked; saveState(); renderMainContent();" class="mt-0.5 w-4 h-4 accent-emerald-600" />
+                <div><div class="font-bold text-slate-800">${c.label}</div><div class="text-slate-500 mt-0.5">${c.note}</div></div>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function addPersonnel(e) {
+      e.preventDefault();
+      appState.personnel.unshift({
+        id: 'P-' + Date.now().toString().slice(-4),
+        unit: document.getElementById('p_unit').value.trim(),
+        role: document.getElementById('p_role').value,
+        name: document.getElementById('p_name').value.trim(),
+        qual: document.getElementById('p_qual').value.trim(),
+        avail: '가능',
+        assigned: '대기',
+        hours: Number(document.getElementById('p_hours').value || 0),
+        note: '신규 등록'
+      });
+      saveState(); renderMainContent(); showToast('인원이 추가되었습니다.', 'success');
+    }
+
+    function renderEnvTab() {
+      const envLabels = [
+        '기상정보 최신성 및 출처 확인',
+        '공역 사용조건·시간 확인',
+        '유·무인기 운용 간 중첩 가능성 검토',
+        '관련 부대·기관 협조 및 전파 완료',
+        '변경사항 발생 시 재확인 절차 숙지'
+      ];
+      return `
+        <!-- 가. 공역 및 운용조건 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200"><h3 class="text-xs sm:text-sm font-extrabold text-slate-800">가. 공역 및 운용조건 (서식 4)</h3></div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="py-2.5 px-3 font-bold">공역 식별명</th>
+                  <th class="py-2.5 px-3 font-bold">사용시간</th>
+                  <th class="py-2.5 px-3 font-bold">사용 목적/대상</th>
+                  <th class="py-2.5 px-3 font-bold">승인·협조</th>
+                  <th class="py-2.5 px-3 font-bold">중첩·충돌 검토</th>
+                  <th class="py-2.5 px-3 font-bold">제한사항/전파</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${appState.airspaces.map(a => `
+                  <tr class="${a.overlap==='중첩우려'?'bg-rose-50/40':'hover:bg-slate-50'}">
+                    <td class="py-2.5 px-3 font-extrabold text-navy-800">${a.name}</td>
+                    <td class="py-2.5 px-3 font-medium">${a.time}</td>
+                    <td class="py-2.5 px-3">${a.purpose}</td>
+                    <td class="py-2.5 px-3">${statusBadge(a.status)}</td>
+                    <td class="py-2.5 px-3">${statusBadge(a.overlap)}</td>
+                    <td class="py-2.5 px-3 text-slate-600">${a.limit}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 나. 기상 및 운항환경 (NOTAM 포함) -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          ${appState.weathers.map(w => `
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-navy-900">${w.station}</span>
+                ${statusBadge(w.impact)}
+              </div>
+              <p class="text-[11px] text-slate-400">${w.time} · 확인: ${w.checker}</p>
+              <p class="text-xs font-semibold text-slate-800 bg-slate-50 p-2 rounded-lg">${w.elements}</p>
+              <p class="text-xs text-slate-600"><strong class="text-slate-800">제한·주의:</strong> ${w.note}</p>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- 다. 확인 체크 5종 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <h3 class="text-xs sm:text-sm font-extrabold text-slate-800 mb-3">다. 공역·기상 확인 체크 5종</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            ${envLabels.map((lbl, idx) => `
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer text-xs font-semibold ${appState.envChecks[idx] ? 'bg-tealmil-50 border-tealmil-200 text-tealmil-900' : 'bg-slate-50 border-slate-200 text-slate-600'}">
+                <input type="checkbox" ${appState.envChecks[idx]?'checked':''} onchange="appState.envChecks[${idx}]=!appState.envChecks[${idx}]; saveState(); renderMainContent();" class="w-4 h-4 accent-tealmil-700" />
+                <span>${lbl}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // ==================== 4. 비행전 확인 & 브리핑 (FOM 서식 02 & 03) ====================
+    function renderPreflight() {
+      if (!appState.missions.some(m => m.id === selectedMissionForPreflight) && appState.missions.length > 0) {
+        selectedMissionForPreflight = appState.missions[0].id;
+      }
+      if (!appState.preflight[selectedMissionForPreflight]) {
+        appState.preflight[selectedMissionForPreflight] = {
+          checks: Array(8).fill('미확인'), unmet: '',
+          briefing: { weather: '', limits: '', changes: '', uav: '', abnormal: '', hazards: '', briefer: '', attendees: '', endTime: '', completed: false }
+        };
+      }
+      const pf = appState.preflight[selectedMissionForPreflight];
+      const doneCnt = pf.checks.filter(c => c === '확인완료').length;
+      const pct = Math.round((doneCnt / 8) * 100);
+
+      return `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-navy-900">비행 전 안전확인 및 브리핑 (FOM 서식 02 · 03)</h2>
+            <p class="text-xs text-slate-500">항목을 터치하여 [확인완료 / 미확인 / 조치필요] 상태를 즉시 전환합니다.</p>
+          </div>
+          <select onchange="selectedMissionForPreflight=this.value; renderMainContent();" class="bg-white rounded-xl border border-navy-200 px-3 py-2 text-xs sm:text-sm font-extrabold text-navy-800 shadow-sm">
+            ${appState.missions.map(m => `<option value="${m.id}" ${m.id===selectedMissionForPreflight?'selected':''}>${m.id} (${m.aircraft})</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="flex gap-1.5 bg-slate-200/80 p-1 rounded-xl w-full sm:w-fit">
+          <button onclick="preflightSubTab='checklist'; renderMainContent();" class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold ${preflightSubTab==='checklist'?'bg-white text-navy-800 shadow-sm':'text-slate-600'}">안전확인 체크리스트 (${doneCnt}/8)</button>
+          <button onclick="preflightSubTab='briefing'; renderMainContent();" class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs font-bold ${preflightSubTab==='briefing'?'bg-white text-navy-800 shadow-sm':'text-slate-600'}">브리핑 기록지 ${pf.briefing.completed?'✓':''}</button>
+        </div>
+
+        ${preflightSubTab === 'checklist' ? `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-600">진행률 (확인완료 기준)</span>
+              <span class="text-sm font-extrabold ${pct===100?'text-emerald-600':'text-navy-700'}">${pct}%</span>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-2.5"><div class="${pct===100?'bg-emerald-600':'bg-navy-700'} h-2.5 rounded-full transition-all" style="width:${pct}%"></div></div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              ${PREFLIGHT_ITEMS.map((item, idx) => {
+                const st = pf.checks[idx];
+                return `
+                  <button onclick="cyclePreflightCheck(${idx})" class="flex items-center justify-between gap-2 p-3.5 rounded-xl border text-left transition ${
+                    st==='확인완료' ? 'bg-emerald-50/70 border-emerald-300' : st==='조치필요' ? 'bg-amber-50/70 border-amber-300' : 'bg-slate-50 border-slate-200'
+                  }">
+                    <span class="text-xs sm:text-sm font-bold text-slate-800">${item}</span>
+                    ${statusBadge(st)}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row gap-2">
+              <input type="text" id="pf_unmet" value="${pf.unmet || ''}" placeholder="미조치·제한사항 및 조치기한 기록" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm" />
+              <button onclick="appState.preflight[selectedMissionForPreflight].unmet=document.getElementById('pf_unmet').value; saveState(); showToast('안전확인서가 저장되었습니다.','success');" class="px-5 py-2 rounded-xl bg-navy-700 text-white text-xs sm:text-sm font-bold hover:bg-navy-800">저장</button>
+            </div>
+          </div>
+        ` : `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3 text-xs sm:text-sm">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div><label class="block text-xs font-bold text-slate-600 mb-1">기상 및 예보</label><input id="br_weather" value="${pf.briefing.weather||''}" class="w-full rounded-lg border border-slate-300 px-3 py-2" /></div>
+              <div><label class="block text-xs font-bold text-slate-600 mb-1">운항 제한사항</label><input id="br_limits" value="${pf.briefing.limits||''}" class="w-full rounded-lg border border-slate-300 px-3 py-2" /></div>
+              <div><label class="block text-xs font-bold text-slate-600 mb-1">임무 변경 절차</label><input id="br_changes" value="${pf.briefing.changes||''}" class="w-full rounded-lg border border-slate-300 px-3 py-2" /></div>
+              <div><label class="block text-xs font-bold text-slate-600 mb-1">무인기 관련 협조</label><input id="br_uav" value="${pf.briefing.uav||''}" class="w-full rounded-lg border border-slate-300 px-3 py-2" /></div>
+              <div class="md:col-span-2"><label class="block text-xs font-bold text-slate-600 mb-1">비정상 상황 대응</label><input id="br_abnormal" value="${pf.briefing.abnormal||''}" class="w-full rounded-lg border border-slate-300 px-3 py-2" /></div>
+              <div class="md:col-span-2"><label class="block text-xs font-bold text-rose-700 mb-1">주요 위험요인 및 대응조치</label><input id="br_hazards" value="${pf.briefing.hazards||''}" class="w-full rounded-lg border border-rose-200 bg-rose-50/30 px-3 py-2" /></div>
+            </div>
+            <div class="flex justify-end pt-2">
+              <button onclick="saveBriefing()" class="px-5 py-2.5 rounded-xl bg-navy-700 text-white font-bold hover:bg-navy-800">브리핑 종료 확인 및 저장</button>
+            </div>
+          </div>
+        `}
+      `;
+    }
+
+    function cyclePreflightCheck(idx) {
+      const pf = appState.preflight[selectedMissionForPreflight];
+      const order = ['확인완료', '미확인', '조치필요'];
+      pf.checks[idx] = order[(order.indexOf(pf.checks[idx]) + 1) % 3];
+      saveState(); renderMainContent();
+    }
+
+    function saveBriefing() {
+      const pf = appState.preflight[selectedMissionForPreflight];
+      pf.briefing = {
+        ...pf.briefing,
+        weather: document.getElementById('br_weather').value,
+        limits: document.getElementById('br_limits').value,
+        changes: document.getElementById('br_changes').value,
+        uav: document.getElementById('br_uav').value,
+        abnormal: document.getElementById('br_abnormal').value,
+        hazards: document.getElementById('br_hazards').value,
+        endTime: new Date().toTimeString().slice(0,5),
+        completed: true
+      };
+      saveState(); renderMainContent(); showToast('브리핑 종료 확인이 저장되었습니다.', 'success');
+    }
+
+    // ==================== 5. 유·무인기 협조 (FOM 서식 05) ====================
+    function renderUavCoord() {
+      const regLabels = ['담당자 및 연락체계 현행화', '운항계획 사전 공유 절차 확인', '변경·취소 시 전달·수신 확인 절차', '비정상 상황 보고·전파 절차'];
+      return `
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-navy-900">유·무인기 협조 및 통신기록부 (FOM 서식 05)</h2>
+          <p class="text-xs text-slate-500">부대 간 정보 전달, 고도/시간 분리 협조 및 수신·전파 이력을 관리합니다.</p>
+        </div>
+
+        <form onsubmit="addUavCoord(event)" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-2 lg:grid-cols-6 gap-2 text-xs">
+          <select id="uc_missionId" class="rounded-lg border border-slate-300 px-2 py-1.5 bg-white font-bold">
+            ${appState.missions.map(m => `<option value="${m.id}">${m.id}</option>`).join('')}
+          </select>
+          <input id="uc_uavUnit" required placeholder="무인기 운용부대" class="rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          <input id="uc_area" required placeholder="운용구역" class="rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          <input id="uc_window" required placeholder="시간대 (14:00~15:00)" class="rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          <input id="uc_sep" required placeholder="고도/분리기준" class="rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          <button type="submit" class="rounded-lg bg-tealmil-700 text-white font-bold py-1.5 hover:bg-tealmil-800">협조 등록</button>
+        </form>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="py-2.5 px-3 font-bold">임무번호/시각</th>
+                  <th class="py-2.5 px-3 font-bold">유인기 ↔ 무인기 부대</th>
+                  <th class="py-2.5 px-3 font-bold">운용구역 · 시간대</th>
+                  <th class="py-2.5 px-3 font-bold">고도/분리기준</th>
+                  <th class="py-2.5 px-3 font-bold">협조결과</th>
+                  <th class="py-2.5 px-3 font-bold text-center">수신·전파 확인</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${appState.uavCoords.map(u => `
+                  <tr class="${u.result==='중첩주의'?'bg-rose-50/40':'hover:bg-slate-50'}">
+                    <td class="py-2.5 px-3 font-bold text-navy-700 cursor-pointer hover:underline" onclick="openMissionDetail('${u.missionId}')">${u.missionId}<div class="text-[10px] text-slate-400 font-normal">${u.time}</div></td>
+                    <td class="py-2.5 px-3"><span class="font-bold">${u.mannedUnit}</span> ↔ ${u.uavUnit}</td>
+                    <td class="py-2.5 px-3">${u.area} (${u.uavWindow})</td>
+                    <td class="py-2.5 px-3">${u.separation}</td>
+                    <td class="py-2.5 px-3">${statusBadge(u.result)}</td>
+                    <td class="py-2.5 px-3 text-center">
+                      <button onclick="toggleUavProp('${u.id}')" class="px-2.5 py-1 rounded-lg font-bold border ${u.propagated?'bg-emerald-50 text-emerald-700 border-emerald-200':'bg-slate-100 text-slate-500 border-slate-200'}">${u.propagated?'전파완료':'미전파'}</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <h3 class="text-xs sm:text-sm font-extrabold text-slate-800 mb-3">정기 협조사항 점검 4종</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${regLabels.map((lbl, idx) => `
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer text-xs font-semibold ${appState.regularChecks[idx]?'bg-navy-50 border-navy-200 text-navy-900':'bg-slate-50 border-slate-200 text-slate-600'}">
+                <input type="checkbox" ${appState.regularChecks[idx]?'checked':''} onchange="appState.regularChecks[${idx}]=!appState.regularChecks[${idx}]; saveState(); renderMainContent();" class="w-4 h-4 accent-navy-700" />
+                <span>${lbl}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function addUavCoord(e) {
+      e.preventDefault();
+      const mId = document.getElementById('uc_missionId').value;
+      const m = appState.missions.find(x => x.id === mId);
+      appState.uavCoords.unshift({
+        id: 'CRD-' + Date.now().toString().slice(-4), date: appState.selectedDate, time: new Date().toTimeString().slice(0,5),
+        missionId: mId, mannedUnit: m ? m.unit : '항공대대', uavUnit: document.getElementById('uc_uavUnit').value.trim(),
+        area: document.getElementById('uc_area').value.trim(), uavWindow: document.getElementById('uc_window').value.trim(),
+        separation: document.getElementById('uc_sep').value.trim(), result: '협조완료', propagated: false
+      });
+      saveState(); renderMainContent(); showToast('유·무인기 협조 기록이 등록되었습니다.', 'success');
+    }
+
+    function toggleUavProp(id) {
+      const u = appState.uavCoords.find(x => x.id === id);
+      if (u) { u.propagated = !u.propagated; saveState(); renderMainContent(); }
+    }
+
+    // ==================== 6. 운항 변경 및 상황조치 기록 (서식 5 + FOM 서식 04) ====================
+    function renderChangeLogs() {
+      const types = ['전체', '변경', '지연', '취소', '비정상', '정상보고'];
+      const filtered = appState.changeLogs.filter(l => changeLogFilter === '전체' || l.type === changeLogFilter);
+
+      return `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-navy-900">운항 변경 및 상황조치 기록 (서식 5 + Flight Following)</h2>
+            <p class="text-xs text-slate-500">변경·지연·취소·비정상 상황의 전파 이력, 종결 처리 및 재발방지 후속조치를 기록합니다.</p>
+          </div>
+          <div class="flex flex-wrap gap-1">
+            ${types.map(t => `<button onclick="changeLogFilter='${t}'; renderMainContent();" class="px-2.5 py-1 rounded-lg text-xs font-bold ${changeLogFilter===t?'bg-navy-700 text-white':'bg-white border border-slate-200 text-slate-600'}">${t}</button>`).join('')}
+          </div>
+        </div>
+
+        <form onsubmit="addChangeLog(event)" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+          <select id="cl_missionId" class="rounded-lg border border-slate-300 px-2 py-1.5 bg-white font-bold">
+            ${appState.missions.map(m => `<option value="${m.id}">${m.id}</option>`).join('')}
+          </select>
+          <select id="cl_type" class="rounded-lg border border-slate-300 px-2 py-1.5 bg-white font-bold">
+            <option value="변경">변경</option><option value="지연">지연</option><option value="취소">취소</option><option value="비정상">비정상</option><option value="정상보고">정상보고</option>
+          </select>
+          <input id="cl_content" required placeholder="상황 내용" class="rounded-lg border border-slate-300 px-2.5 py-1.5 col-span-2" />
+          <input id="cl_action" required placeholder="조치·판단 및 전파 내용" class="rounded-lg border border-slate-300 px-2.5 py-1.5" />
+          <button type="submit" class="rounded-lg bg-navy-700 text-white font-bold py-1.5 hover:bg-navy-800">상황 기록</button>
+        </form>
+
+        <div class="space-y-3">
+          ${filtered.map(l => `
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-xs">
+                  <span class="font-extrabold text-navy-800">${l.id}</span>
+                  <span class="text-slate-400">|</span>
+                  <span class="font-bold text-slate-700">${l.time}</span>
+                  ${statusBadge(l.type)}
+                  <span onclick="openMissionDetail('${l.missionId}')" class="font-bold text-navy-600 cursor-pointer hover:underline">${l.missionId}</span>
+                  <span class="text-slate-500 hidden sm:inline">(${l.target})</span>
+                </div>
+                <button onclick="toggleChangeClose('${l.id}')">${statusBadge(l.status)} ${l.status==='종결'?`<span class="text-[10px] text-slate-400 ml-1">(${l.closedTime})</span>`:''}</button>
+              </div>
+              <p class="text-xs sm:text-sm font-bold text-slate-800">${l.content}</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl text-slate-600">
+                <div><strong class="text-navy-800">조치·전파:</strong> ${l.action} (${l.officer})</div>
+                <div><strong class="text-tealmil-800">후속·재발방지:</strong> ${l.followup}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function addChangeLog(e) {
+      e.preventDefault();
+      const mId = document.getElementById('cl_missionId').value;
+      const m = appState.missions.find(x => x.id === mId);
+      appState.changeLogs.unshift({
+        id: 'CHG-261206-' + String(appState.changeLogs.length + 1).padStart(2, '0'),
+        date: appState.selectedDate, time: new Date().toTimeString().slice(0,5),
+        missionId: mId, target: m ? `${m.unit} / ${m.aircraft}` : '-',
+        type: document.getElementById('cl_type').value,
+        content: document.getElementById('cl_content').value.trim(), impact: '확인중',
+        action: document.getElementById('cl_action').value.trim(), channel: '운항관리체계',
+        officer: ROLE_META[appState.role].badge + ' 담당', status: '진행중', closedTime: '-', followup: '모니터링 진행'
+      });
+      saveState(); renderMainContent(); showToast('운항 변경·상황조치 기록이 등록되었습니다.', 'success');
+    }
+
+    function toggleChangeClose(id) {
+      const l = appState.changeLogs.find(x => x.id === id);
+      if (!l) return;
+      if (l.status === '진행중') { l.status = '종결'; l.closedTime = new Date().toTimeString().slice(0,5); }
+      else { l.status = '진행중'; l.closedTime = '-'; }
+      saveState(); renderMainContent();
+    }
+
+    // ==================== 7. 위험요인 보고 (SMS / FOM 서식 06) ====================
+    function renderSafetyReports() {
+      const ie = calcRisk(smsFormState.initProb, smsFormState.initSev);
+      const re = calcRisk(smsFormState.resProb, smsFormState.resSev);
+
+      return `
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-navy-900">항공안전 위험요인 보고서 (SMS · FOM 서식 06)</h2>
+          <p class="text-xs text-slate-500">5×5 위험도 매트릭스로 초기/잔여 위험도를 정량 평가하고 개선조치 환류를 관리합니다.</p>
+        </div>
+
+        <form onsubmit="addSafetyReport(event)" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 space-y-3 text-xs sm:text-sm">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">관련 임무</label>
+                <select id="sr_missionId" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white font-bold">
+                  ${appState.missions.map(m => `<option value="${m.id}">${m.id}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">상황 유형</label>
+                <select id="sr_type" class="w-full rounded-lg border border-slate-300 px-2.5 py-2 bg-white">
+                  <option value="공역 중첩 우려">공역 중첩 우려</option><option value="운항정보 미공유">운항정보 미공유</option>
+                  <option value="통신·항법 이상">통신·항법 이상</option><option value="기상">기상</option><option value="기타">기타</option>
+                </select>
+              </div>
+            </div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">위험요인 / 아차사고 내용 *</label><input id="sr_hazard" required class="w-full rounded-lg border border-slate-300 px-3 py-2" /></div>
+            <div><label class="block text-xs font-bold text-slate-600 mb-1">개선·통제 대책 *</label><input id="sr_control" required class="w-full rounded-lg border border-slate-300 px-3 py-2" /></div>
+            <div class="grid grid-cols-2 gap-3">
+              <div><label class="block text-xs font-bold text-slate-600 mb-1">조치 담당</label><input id="sr_owner" required placeholder="정작과 / 안전장교" class="w-full rounded-lg border border-slate-300 px-3 py-2" /></div>
+              <div><label class="block text-xs font-bold text-slate-600 mb-1">완료 목표일</label><input type="date" id="sr_due" value="2026-12-12" class="w-full rounded-lg border border-slate-300 px-3 py-2" /></div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3 text-xs">
+            <div class="font-extrabold text-navy-900">5×5 위험도 매트릭스 (가능성 × 심각도)</div>
+            <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+              <div class="flex justify-between items-center"><span class="font-bold">초기 위험도</span><span class="px-2 py-0.5 rounded font-extrabold ${ie.cls}">${ie.score}점 (${ie.level})</span></div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="text-[11px] text-slate-500">가능성: ${smsFormState.initProb}</label><input type="range" min="1" max="5" value="${smsFormState.initProb}" oninput="smsFormState.initProb=this.value; renderMainContent();" class="w-full accent-navy-700" /></div>
+                <div><label class="text-[11px] text-slate-500">심각도: ${smsFormState.initSev}</label><input type="range" min="1" max="5" value="${smsFormState.initSev}" oninput="smsFormState.initSev=this.value; renderMainContent();" class="w-full accent-rose-600" /></div>
+              </div>
+            </div>
+            <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+              <div class="flex justify-between items-center"><span class="font-bold">잔여 위험도</span><span class="px-2 py-0.5 rounded font-extrabold ${re.cls}">${re.score}점 (${re.level})</span></div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="text-[11px] text-slate-500">가능성: ${smsFormState.resProb}</label><input type="range" min="1" max="5" value="${smsFormState.resProb}" oninput="smsFormState.resProb=this.value; renderMainContent();" class="w-full accent-emerald-600" /></div>
+                <div><label class="text-[11px] text-slate-500">심각도: ${smsFormState.resSev}</label><input type="range" min="1" max="5" value="${smsFormState.resSev}" oninput="smsFormState.resSev=this.value; renderMainContent();" class="w-full accent-emerald-600" /></div>
+              </div>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-navy-700 text-white font-bold hover:bg-navy-800">위험요인 보고서 등록</button>
+          </div>
+        </form>
+
+        <div class="space-y-3">
+          ${appState.safetyReports.map(r => {
+            const ir = calcRisk(r.initProb, r.initSev);
+            const rr = calcRisk(r.resProb, r.resSev);
+            return `
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div class="flex items-center gap-2">
+                    <span class="font-extrabold text-navy-800">${r.id}</span>
+                    ${badge(r.type, 'slate')}
+                    <span onclick="openMissionDetail('${r.missionId}')" class="font-bold text-navy-600 cursor-pointer hover:underline">${r.missionId}</span>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    ${badge(`초기 ${ir.score}(${ir.level})`, ir.tone)}
+                    <i class="fa-solid fa-arrow-right text-[10px] text-slate-400"></i>
+                    ${badge(`잔여 ${rr.score}(${rr.level})`, rr.tone)}
+                    <button onclick="toggleSafetyStatus('${r.id}')">${statusBadge(r.status)}</button>
+                  </div>
+                </div>
+                <p class="text-xs sm:text-sm font-bold text-slate-800">${r.hazard}</p>
+                <div class="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl flex flex-wrap justify-between gap-2">
+                  <span><strong class="text-navy-800">대책:</strong> ${r.control}</span>
+                  <span class="text-slate-500">담당: ${r.owner} (~${r.dueDate})</span>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function addSafetyReport(e) {
+      e.preventDefault();
+      appState.safetyReports.unshift({
+        id: 'SMS-261206-' + String(appState.safetyReports.length + 1).padStart(2, '0'),
+        date: appState.selectedDate, missionId: document.getElementById('sr_missionId').value,
+        type: document.getElementById('sr_type').value, hazard: document.getElementById('sr_hazard').value.trim(),
+        initProb: Number(smsFormState.initProb), initSev: Number(smsFormState.initSev),
+        control: document.getElementById('sr_control').value.trim(),
+        resProb: Number(smsFormState.resProb), resSev: Number(smsFormState.resSev),
+        owner: document.getElementById('sr_owner').value.trim(), dueDate: document.getElementById('sr_due').value,
+        status: '조치중', effective: false
+      });
+      saveState(); renderMainContent(); showToast('위험요인 보고서가 등록되었습니다.', 'success');
+    }
+
+    function toggleSafetyStatus(id) {
+      const r = appState.safetyReports.find(x => x.id === id);
+      if (r) { r.status = r.status === '완료' ? '조치중' : '완료'; saveState(); renderMainContent(); }
+    }
+
+    // ==================== 현재 탭 기준 CSV 내보내기 (UTF-8 BOM) ====================
+    function exportCurrentTabCSV() {
+      let headers = [], rows = [], name = '통합운항현황';
+      if (currentTab === 'resources' && resourceSubTab === 'aircraft') {
+        name = '항공기_가동현황';
+        headers = ['부대','구분','기종','식별번호','상태','제한결함','예상해소일','후속조치'];
+        rows = appState.aircrafts.map(a => [a.unit, a.category, a.model, a.tail, a.status, a.defect, a.eta, a.action]);
+      } else if (currentTab === 'resources' && resourceSubTab === 'personnel') {
+        name = '조종사_운용자_현황';
+        headers = ['부대','구분','성명','자격','가능여부','당일편성','비행시간','비고'];
+        rows = appState.personnel.map(p => [p.unit, p.role, p.name, p.qual, p.avail, p.assigned, p.hours, p.note]);
+      } else if (currentTab === 'changes') {
+        name = '운항변경_상황조치';
+        headers = ['기록번호','시각','임무번호','유형','내용','조치','담당','상태'];
+        rows = appState.changeLogs.map(l => [l.id, l.time, l.missionId, l.type, l.content, l.action, l.officer, l.status]);
+      } else {
+        headers = ['운항일자','임무번호','구분','보고구분','부대','기종','조종사','공역','계획이륙','계획착륙','무인기확인','위험도','통제상태','진행상태'];
+        rows = appState.missions.map(m => [m.date, m.id, m.category, m.reportType, m.unit, m.aircraft, m.pilot, m.area, m.planDep, m.planArr, m.uavInfo, m.risk, m.controlStatus, m.progress]);
+      }
+      const csv = '\uFEFF' + [headers.join(','), ...rows.map(r => r.map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `AFOMS_${name}_${appState.selectedDate}.csv`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`${name} CSV 파일이 다운로드되었습니다.`, 'success');
+    }
+
+    // 라우터
+    function renderMainContent() {
+      const el = document.getElementById('mainContent');
+      switch (currentTab) {
+        case 'dashboard': el.innerHTML = renderDashboard(); break;
+        case 'missions': el.innerHTML = renderMissions(); break;
+        case 'resources': el.innerHTML = renderResources(); break;
+        case 'preflight': el.innerHTML = renderPreflight(); break;
+        case 'uav': el.innerHTML = renderUavCoord(); break;
+        case 'changes': el.innerHTML = renderChangeLogs(); break;
+        case 'safety': el.innerHTML = renderSafetyReports(); break;
+      }
+    }
+
+    function renderAll() {
+      renderChrome();
+      renderMainContent();
+    }
+
+    window.addEventListener('DOMContentLoaded', renderAll);
+  </script>
+</body>
+</html>
